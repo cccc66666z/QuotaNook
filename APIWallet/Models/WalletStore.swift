@@ -17,10 +17,16 @@ final class WalletStore: ObservableObject {
     private let storageKey = "apiwallet.accounts.v1"
     private let keychainOperations: KeychainStore.Operations
     private let defaults: UserDefaults
+    private let deepSeekRequestSession: URLSession
 
-    init(keychainOperations: KeychainStore.Operations = .system, defaults: UserDefaults = .standard) {
+    init(
+        keychainOperations: KeychainStore.Operations = .system,
+        defaults: UserDefaults = .standard,
+        deepSeekRequestSession: URLSession = APIKeyRequestSession.shared
+    ) {
         self.keychainOperations = keychainOperations
         self.defaults = defaults
+        self.deepSeekRequestSession = deepSeekRequestSession
         if let data = defaults.data(forKey: storageKey),
            let saved = try? JSONDecoder().decode([ProviderAccount].self, from: data) {
             accounts = saved
@@ -224,7 +230,10 @@ final class WalletStore: ObservableObject {
 
             do {
                 if target.isDeepSeekAccount {
-                    let response = try await DeepSeekBalanceService.fetch(apiKey: apiKey)
+                    let response = try await DeepSeekBalanceService.fetch(
+                        apiKey: apiKey,
+                        session: deepSeekRequestSession
+                    )
                     guard !response.balanceInfos.isEmpty else {
                         markSyncError("余额接口没有返回可用币种。", for: target, apiKey: apiKey)
                         failed += 1
@@ -405,7 +414,7 @@ final class APIKeyRequestRedirectGuard: NSObject, URLSessionTaskDelegate {
 }
 
 private enum DeepSeekBalanceService {
-    static func fetch(apiKey: String) async throws -> DeepSeekBalanceResponse {
+    static func fetch(apiKey: String, session: URLSession) async throws -> DeepSeekBalanceResponse {
         // 固定使用官方主机，避免把保存的 API Key 发往用户填写的任意地址。
         let url = URL(string: "https://api.deepseek.com/user/balance")!
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
@@ -413,7 +422,7 @@ private enum DeepSeekBalanceService {
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-        let (data, response) = try await APIKeyRequestSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw DeepSeekBalanceError.invalidResponse
         }
