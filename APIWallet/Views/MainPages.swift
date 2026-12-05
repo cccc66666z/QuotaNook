@@ -203,6 +203,7 @@ struct AccountsView: View {
                                     account: account,
                                     hasKey: store.keyExists(for: account),
                                     onCopy: { copyKey(for: account) },
+                                    onCopyBaseURL: { copyBaseURL(for: account) },
                                     onEdit: { accountBeingEdited = account },
                                     onDelete: {
                                         accountPendingDelete = account
@@ -345,6 +346,15 @@ struct AccountsView: View {
             isShowingAlert = true
         }
     }
+
+    private func copyBaseURL(for account: ProviderAccount) {
+        UIPasteboard.general.setItems(
+            [[UTType.utf8PlainText.identifier: account.baseURL]],
+            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)]
+        )
+        alertMessage = "API Base URL 已复制到剪贴板。"
+        isShowingAlert = true
+    }
 }
 
 private struct AccountDetailView: View {
@@ -379,6 +389,7 @@ private struct AccountListCard: View {
     let account: ProviderAccount
     let hasKey: Bool
     let onCopy: () -> Void
+    let onCopyBaseURL: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
 
@@ -457,6 +468,7 @@ private struct AccountListCard: View {
                 .buttonStyle(.plain)
                 Menu {
                     Button(action: onCopy) { Label("复制 API Key", systemImage: "doc.on.doc") }
+                    Button(action: onCopyBaseURL) { Label("复制 API Base URL", systemImage: "doc.on.doc") }
                     Button(action: onEdit) { Label("编辑账户", systemImage: "pencil") }
                     Button(role: .destructive, action: onDelete) { Label("删除账户和 Key", systemImage: "trash") }
                 } label: {
