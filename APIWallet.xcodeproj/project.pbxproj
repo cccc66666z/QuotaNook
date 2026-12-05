@@ -1,0 +1,158 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000001 /* APIWalletApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* APIWalletApp.swift */; };
+		A10000000000000000000002 /* WalletModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* WalletModels.swift */; };
+		A10000000000000000000003 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* KeychainStore.swift */; };
+		A10000000000000000000004 /* WalletStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* WalletStore.swift */; };
+		A10000000000000000000005 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* RootView.swift */; };
+			A10000000000000000000006 /* MainPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* MainPages.swift */; };
+			A10000000000000000000007 /* AddAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* AddAccountView.swift */; };
+			A10000000000000000000008 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* Assets.xcassets */; };
+			A20000000000000000000001 /* QuotaNookRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000001 /* QuotaNookRegressionTests.swift */; };
+	/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		B10000000000000000000001 /* APIWalletApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIWalletApp.swift; sourceTree = "<group>"; };
+		B10000000000000000000002 /* WalletModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletModels.swift; sourceTree = "<group>"; };
+		B10000000000000000000003 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		B10000000000000000000004 /* WalletStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletStore.swift; sourceTree = "<group>"; };
+		B10000000000000000000005 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		B10000000000000000000006 /* MainPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainPages.swift; sourceTree = "<group>"; };
+			B10000000000000000000007 /* AddAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddAccountView.swift; sourceTree = "<group>"; };
+			B10000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+			B10000000000000000000008 /* APIWallet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = APIWallet.app; sourceTree = BUILT_PRODUCTS_DIR; };
+			B20000000000000000000001 /* QuotaNookRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaNookRegressionTests.swift; sourceTree = "<group>"; };
+			B20000000000000000000002 /* APIWalletTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = APIWalletTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+	/* End PBXFileReference section */
+
+	/* Begin PBXFrameworksBuildPhase section */
+			C10000000000000000000001 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+			C20000000000000000000002 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+	/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D10000000000000000000001 = {
+			isa = PBXGroup;
+			children = (D10000000000000000000002 /* APIWallet */, D20000000000000000000001 /* APIWalletTests */, D10000000000000000000003 /* Products */);
+			sourceTree = "<group>";
+		};
+		D10000000000000000000002 /* APIWallet */ = {
+			isa = PBXGroup;
+			children = (B10000000000000000000001 /* APIWalletApp.swift */, B10000000000000000000009 /* Assets.xcassets */, D10000000000000000000004 /* Models */, D10000000000000000000005 /* Views */);
+			path = APIWallet;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (B10000000000000000000008 /* APIWallet.app */, B20000000000000000000002 /* APIWalletTests.xctest */);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000004 /* Models */ = {
+			isa = PBXGroup;
+			children = (B10000000000000000000002 /* WalletModels.swift */, B10000000000000000000003 /* KeychainStore.swift */, B10000000000000000000004 /* WalletStore.swift */);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000005 /* Views */ = {
+			isa = PBXGroup;
+			children = (B10000000000000000000005 /* RootView.swift */, B10000000000000000000006 /* MainPages.swift */, B10000000000000000000007 /* AddAccountView.swift */);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		D20000000000000000000001 /* APIWalletTests */ = {
+			isa = PBXGroup;
+			children = (B20000000000000000000001 /* QuotaNookRegressionTests.swift */,);
+			path = APIWalletTests;
+			sourceTree = "<group>";
+		};
+	/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E10000000000000000000001 /* APIWallet */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10000000000000000000002 /* Build configuration list for PBXNativeTarget "APIWallet" */;
+			buildPhases = (C10000000000000000000002 /* Sources */, C10000000000000000000001 /* Frameworks */, C10000000000000000000003 /* Resources */);
+			buildRules = ();
+			dependencies = ();
+			name = APIWallet;
+			productName = APIWallet;
+			productReference = B10000000000000000000008 /* APIWallet.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E20000000000000000000001 /* APIWalletTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10000000000000000000003 /* Build configuration list for PBXNativeTarget "APIWalletTests" */;
+			buildPhases = (C20000000000000000000001 /* Sources */, C20000000000000000000002 /* Frameworks */, C20000000000000000000003 /* Resources */,);
+			buildRules = ();
+			dependencies = (E20000000000000000000003 /* PBXTargetDependency */,);
+			name = APIWalletTests;
+			productName = APIWalletTests;
+			productReference = B20000000000000000000002 /* APIWalletTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+	/* End PBXNativeTarget section */
+
+	/* Begin PBXContainerItemProxy section */
+			E20000000000000000000002 /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = E10000000000000000000002 /* Project object */; proxyType = 1; remoteGlobalIDString = E10000000000000000000001; remoteInfo = APIWallet; };
+	/* End PBXContainerItemProxy section */
+
+/* Begin PBXProject section */
+		E10000000000000000000002 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; TargetAttributes = {E10000000000000000000001 = {CreatedOnToolsVersion = 16.0; }; E20000000000000000000001 = {CreatedOnToolsVersion = 16.0; TestTargetID = E10000000000000000000001; }; }; };
+			buildConfigurationList = F10000000000000000000001 /* Build configuration list for PBXProject "APIWallet" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base, zh-Hans);
+			mainGroup = D10000000000000000000001;
+			productRefGroup = D10000000000000000000003 /* Products */;
+			projectDirPath = "";
+		projectRoot = "";
+			targets = (E10000000000000000000001 /* APIWallet */, E20000000000000000000001 /* APIWalletTests */);
+		};
+/* End PBXProject section */
+
+	/* Begin PBXResourcesBuildPhase section */
+			C10000000000000000000003 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000008 /* Assets.xcassets in Resources */,); runOnlyForDeploymentPostprocessing = 0; };
+			C20000000000000000000003 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+	/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C10000000000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+				files = (A10000000000000000000001 /* APIWalletApp.swift in Sources */, A10000000000000000000002 /* WalletModels.swift in Sources */, A10000000000000000000003 /* KeychainStore.swift in Sources */, A10000000000000000000004 /* WalletStore.swift in Sources */, A10000000000000000000005 /* RootView.swift in Sources */, A10000000000000000000006 /* MainPages.swift in Sources */, A10000000000000000000007 /* AddAccountView.swift in Sources */);
+				runOnlyForDeploymentPostprocessing = 0;
+			};
+			C20000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A20000000000000000000001 /* QuotaNookRegressionTests.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+	/* End PBXSourcesBuildPhase section */
+
+	/* Begin PBXTargetDependency section */
+			E20000000000000000000003 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = E10000000000000000000001 /* APIWallet */; targetProxy = E20000000000000000000002 /* PBXContainerItemProxy */; };
+	/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F20000000000000000000001 /* Debug project settings */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; CLANG_WARN_DOCUMENTATION_COMMENTS = YES; CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES; CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE; COPY_PHASE_STRIP = NO; DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_STRICT_OBJC_MSGSEND = YES; GCC_C_LANGUAGE_STANDARD = gnu17; GCC_NO_COMMON_BLOCKS = YES; GCC_WARN_64_TO_32_BIT_CONVERSION = YES; GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR; GCC_WARN_UNDECLARED_SELECTOR = YES; GCC_WARN_UNINITIALIZED_AUTOS = YES; GCC_WARN_UNUSED_FUNCTION = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE; SDKROOT = iphoneos; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
+		F20000000000000000000002 /* Release project settings */ = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; COPY_PHASE_STRIP = NO; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; ENABLE_NS_ASSERTIONS = NO; GCC_C_LANGUAGE_STANDARD = gnu17; IPHONEOS_DEPLOYMENT_TARGET = 17.0; MTL_ENABLE_DEBUG_INFO = NO; SDKROOT = iphoneos; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-O"; }; name = Release; };
+		F20000000000000000000003 /* Debug target settings */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES; CODE_SIGN_STYLE = Automatic; ENABLE_TESTABILITY = YES; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = QuotaNook; MARKETING_VERSION = 0.8.0; CURRENT_PROJECT_VERSION = 9; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks"); PRODUCT_BUNDLE_IDENTIFIER = com.cue.apiwallet; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+			F20000000000000000000004 /* Release target settings */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = QuotaNook; MARKETING_VERSION = 0.8.0; CURRENT_PROJECT_VERSION = 9; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks"); PRODUCT_BUNDLE_IDENTIFIER = com.cue.apiwallet; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
+			F20000000000000000000005 /* Debug test target settings */ = {isa = XCBuildConfiguration; buildSettings = {BUNDLE_LOADER = "$(TEST_HOST)"; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"); PRODUCT_BUNDLE_IDENTIFIER = com.cue.apiwallet.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/APIWallet.app/APIWallet"; }; name = Debug; };
+			F20000000000000000000006 /* Release test target settings */ = {isa = XCBuildConfiguration; buildSettings = {BUNDLE_LOADER = "$(TEST_HOST)"; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"); PRODUCT_BUNDLE_IDENTIFIER = com.cue.apiwallet.tests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/APIWallet.app/APIWallet"; }; name = Release; };
+	/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+			F10000000000000000000001 /* Build configuration list for PBXProject "APIWallet" */ = {isa = XCConfigurationList; buildConfigurations = (F20000000000000000000001 /* Debug project settings */, F20000000000000000000002 /* Release project settings */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+			F10000000000000000000002 /* Build configuration list for PBXNativeTarget "APIWallet" */ = {isa = XCConfigurationList; buildConfigurations = (F20000000000000000000003 /* Debug target settings */, F20000000000000000000004 /* Release target settings */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+			F10000000000000000000003 /* Build configuration list for PBXNativeTarget "APIWalletTests" */ = {isa = XCConfigurationList; buildConfigurations = (F20000000000000000000005 /* Debug test target settings */, F20000000000000000000006 /* Release test target settings */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	/* End XCConfigurationList section */
+	};
+	rootObject = E10000000000000000000002 /* Project object */;
+}

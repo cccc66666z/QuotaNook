@@ -1,0 +1,1291 @@
+import Foundation
+import Combine
+import UserNotifications
+
+@MainActor
+final class WalletStore: ObservableObject {
+    @Published var selectedTab: AppTab = .home
+    @Published var accounts: [ProviderAccount] {
+        didSet { persistAccounts() }
+    }
+    @Published private(set) var isRefreshing = false
+
+    static let notificationsEnabledKey = "apiwallet.notifications.enabled"
+    static let lowBalanceThresholdKey = "apiwallet.lowBalanceThresholdCNY"
+    static let defaultProviderIDKey = "apiwallet.defaultProviderID"
+
+    private let storageKey = "apiwallet.accounts.v1"
+    private let keychainOperations: KeychainStore.Operations
+    private let defaults: UserDefaults
+
+    init(keychainOperations: KeychainStore.Operations = .system, defaults: UserDefaults = .standard) {
+        self.keychainOperations = keychainOperations
+        self.defaults = defaults
+        if let data = defaults.data(forKey: storageKey),
+           let saved = try? JSONDecoder().decode([ProviderAccount].self, from: data) {
+            accounts = saved
+        } else {
+            // 首次启动显示真正的空状态；已有账户数据仍按旧模型原样读取。
+            accounts = []
+        }
+    }
+
+    var currencyBalanceTotals: [CurrencyBalanceTotal] {
+        // 当前只有 DeepSeek 接入官方币种余额接口；Key 额度、用量及来源不明的旧字段均不计入。
+        let balances = accounts.filter { $0.isDeepSeekAccount }.flatMap(\.balanceInfos)
+        let grouped = Dictionary(grouping: balances) { $0.currency.uppercased() }
+        let totals = grouped.map { entry in
+            CurrencyBalanceTotal(
+                currency: entry.key,
+                amount: entry.value.reduce(0) { $0 + $1.totalBalance }
+            )
+        }
+        let priority = ["CNY": 0, "USD": 1, "CAD": 2]
+        return totals.sorted { left, right in
+            let leftPriority = priority[left.currency] ?? 10
+            let rightPriority = priority[right.currency] ?? 10
+            return leftPriority == rightPriority ? left.currency < right.currency : leftPriority < rightPriority
+        }
+    }
+
+    var cnyBalanceTotal: Double? {
+        currencyBalanceTotals.first(where: { $0.currency == "CNY" })?.amount
+    }
+
+    var monitoredAccountCount: Int {
+        accounts.filter { $0.monitoringEnabled && ($0.isDeepSeekAccount || $0.isOpenRouterAccount || $0.isSiliconFlowAccount || $0.isTogetherAIAccount || $0.isFireworksAccount) }.count
+    }
+
+    func keyExists(for account: ProviderAccount) -> Bool {
+        (try? KeychainStore.read(for: account.keychainKey, using: keychainOperations)) != nil
+    }
+
+    /// 只为模型目录读取属于该厂商且 Base URL 主机精确匹配官方主机的 Key。
+    /// 目录调用由用户手动触发；自定义端点的密钥不会被转发到官方或其他主机。
+    func catalogAPIKey(for provider: ProviderTemplate) -> String? {
+        guard provider.catalogRequiresAPIKey,
+              let officialURL = URL(string: provider.baseURL),
+              let officialHost = officialURL.host?.lowercased() else { return nil }
+
+        for account in accounts {
+            guard let accountURL = URL(string: account.baseURL),
+                  accountURL.scheme?.lowercased() == "https",
+                  accountURL.port == nil || accountURL.port == 443,
+                  accountURL.host?.lowercased() == officialHost,
+                  accountBelongs(to: provider, account: account),
+                  let apiKey = try? KeychainStore.read(for: account.keychainKey, using: keychainOperations),
+                  !apiKey.isEmpty else { continue }
+            return apiKey
+        }
+        return nil
+    }
+
+    private func accountBelongs(to provider: ProviderTemplate, account: ProviderAccount) -> Bool {
+        if account.providerID == provider.id { return true }
+        switch provider.id {
+        case "openrouter": return account.isOpenRouterAccount
+        case "deepseek": return account.isDeepSeekAccount
+        default: return URL(string: account.baseURL)?.host?.lowercased() == URL(string: provider.baseURL)?.host?.lowercased()
+        }
+    }
+
+    func addAccount(name: String, baseURL: String, apiKey: String, providerID: String?, monitoringEnabled: Bool, fireworksAccountID: String? = nil) throws {
+        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let keychainKey = UUID().uuidString
+        if !trimmedKey.isEmpty {
+            try KeychainStore.save(trimmedKey, for: keychainKey, using: keychainOperations)
+        }
+        let account = ProviderAccount(
+            providerID: providerID,
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            baseURL: baseURL.trimmingCharacters(in: .whitespacesAndNewlines),
+            keychainKey: keychainKey,
+            monitoringEnabled: monitoringEnabled,
+            fireworksAccountID: fireworksAccountID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        accounts.insert(account, at: 0)
+    }
+
+    func deleteAccount(_ account: ProviderAccount) throws {
+        try KeychainStore.delete(for: account.keychainKey, using: keychainOperations)
+        accounts.removeAll { $0.id == account.id }
+    }
+
+    func updateAccount(
+        _ account: ProviderAccount,
+        name: String,
+        baseURL: String,
+        apiKey: String,
+        providerID: String?,
+        monitoringEnabled: Bool,
+        fireworksAccountID: String?,
+        removeAPIKey: Bool = false
+    ) throws {
+        guard let index = accounts.firstIndex(where: { $0.id == account.id }) else { return }
+
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanBaseURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanFireworksID = fireworksAccountID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        var updated = accounts[index]
+        let previousProviderID = updated.providerID ?? ProviderTemplate.presets.first {
+            URL(string: $0.baseURL)?.host?.lowercased() == URL(string: updated.baseURL)?.host?.lowercased()
+        }?.id
+        let nextProviderID = providerID ?? ProviderTemplate.presets.first {
+            URL(string: $0.baseURL)?.host?.lowercased() == URL(string: cleanBaseURL)?.host?.lowercased()
+        }?.id
+        let providerIdentityChanged = providerIdentity(providerID: updated.providerID, baseURL: updated.baseURL)
+            != providerIdentity(providerID: providerID, baseURL: cleanBaseURL)
+        let providerChanged = previousProviderID != nextProviderID || updated.baseURL != cleanBaseURL
+        let fireworksAccountChanged = updated.fireworksAccountID != cleanFireworksID
+
+        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedKey.isEmpty {
+            try KeychainStore.save(trimmedKey, for: updated.keychainKey, using: keychainOperations)
+        } else if removeAPIKey || providerIdentityChanged {
+            // 切换服务商却留空时，不得把旧服务商的密钥继续绑定到新配置。
+            try KeychainStore.delete(for: updated.keychainKey, using: keychainOperations)
+        }
+
+        updated.name = cleanName
+        updated.baseURL = cleanBaseURL
+        updated.providerID = providerID
+        updated.monitoringEnabled = monitoringEnabled
+        updated.fireworksAccountID = cleanFireworksID
+
+        if providerChanged {
+            updated.balanceInfos = []
+            updated.isAvailableForRequests = nil
+            updated.lastUpdated = nil
+            updated.lastSyncError = nil
+            updated.balanceSnapshots = []
+            updated.openRouterMetrics = nil
+            updated.siliconFlowMetrics = nil
+            updated.togetherUsageMetrics = nil
+            updated.fireworksUsageMetrics = nil
+            updated.usageTrendSnapshots = []
+        } else if fireworksAccountChanged, updated.isFireworksAccount {
+            updated.fireworksUsageMetrics = nil
+            updated.lastUpdated = nil
+            updated.lastSyncError = nil
+        }
+
+        accounts[index] = updated
+    }
+
+    private func providerIdentity(providerID: String?, baseURL: String) -> String {
+        if let providerID { return "provider:\(providerID)" }
+        let url = URL(string: baseURL)
+        if let host = url?.host?.lowercased(),
+           let preset = ProviderTemplate.presets.first(where: { URL(string: $0.baseURL)?.host?.lowercased() == host }) {
+            return "provider:\(preset.id)"
+        }
+        let scheme = url?.scheme?.lowercased() ?? ""
+        let host = url?.host?.lowercased() ?? baseURL.lowercased()
+        let port = url?.port ?? (scheme == "https" ? 443 : nil)
+        let portText = port.map { String($0) } ?? ""
+        return "custom:\(scheme)://\(host):\(portText)"
+    }
+
+    /// 只访问已接入服务商的固定官方只读接口；其他服务商及自定义端点只保存密钥。
+    func refreshBalances() async -> String {
+        guard !isRefreshing else { return "余额刷新正在进行中。" }
+        let targets = accounts.filter {
+            $0.monitoringEnabled && ($0.isDeepSeekAccount || $0.isOpenRouterAccount || $0.isSiliconFlowAccount || $0.isTogetherAIAccount || $0.isFireworksAccount)
+        }
+        guard !targets.isEmpty else { return "没有已启用实时查询的账户。" }
+
+        isRefreshing = true
+        defer { isRefreshing = false }
+
+        var succeeded = 0
+        var failed = 0
+        var notified = 0
+        let defaults = self.defaults
+        let notificationsEnabled = defaults.bool(forKey: Self.notificationsEnabledKey)
+        let threshold = defaults.object(forKey: Self.lowBalanceThresholdKey) == nil
+            ? 10.0
+            : defaults.double(forKey: Self.lowBalanceThresholdKey)
+
+        for target in targets {
+            guard isCurrentRefreshTarget(target) else { continue }
+            let apiKey: String
+            do {
+                guard let savedKey = try KeychainStore.read(for: target.keychainKey, using: keychainOperations), !savedKey.isEmpty else {
+                    markSyncError("尚未保存 API Key。", for: target)
+                    failed += 1
+                    continue
+                }
+                apiKey = savedKey
+            } catch {
+                markSyncError("无法从 Keychain 读取 API Key。", for: target)
+                failed += 1
+                continue
+            }
+
+            do {
+                if target.isDeepSeekAccount {
+                    let response = try await DeepSeekBalanceService.fetch(apiKey: apiKey)
+                    guard !response.balanceInfos.isEmpty else {
+                        markSyncError("余额接口没有返回可用币种。", for: target, apiKey: apiKey)
+                        failed += 1
+                        continue
+                    }
+
+                    let previousCNY = target.balanceInfo(for: "CNY")?.totalBalance
+                    let fetchedBalances = response.balanceInfos.map {
+                        BalanceInfo(currency: $0.currency, totalBalance: $0.totalBalance, grantedBalance: $0.grantedBalance, toppedUpBalance: $0.toppedUpBalance)
+                    }
+                    let now = Date()
+                    let snapshot = BalanceSnapshot(capturedAt: now, balances: fetchedBalances)
+                    guard updateAccount(target, apiKey: apiKey, change: { account in
+                        account.balanceInfos = fetchedBalances
+                        account.isAvailableForRequests = response.isAvailable
+                        account.lastUpdated = now
+                        account.lastSyncError = nil
+                        account.balanceSnapshots.append(snapshot)
+                        // 保留最近 500 次手动快照，避免本地元数据无限增长。
+                        if account.balanceSnapshots.count > 500 {
+                            account.balanceSnapshots.removeFirst(account.balanceSnapshots.count - 500)
+                        }
+                    }) else { continue }
+                    succeeded += 1
+
+                    if notificationsEnabled, threshold > 0,
+                       let currentCNY = fetchedBalances.first(where: { $0.currency.uppercased() == "CNY" })?.totalBalance,
+                       currentCNY < threshold,
+                       (previousCNY.map { $0 >= threshold } ?? true) {
+                        await LocalBalanceNotifications.sendLowBalance(
+                            accountName: target.name,
+                            balance: currentCNY,
+                            threshold: threshold
+                        )
+                        notified += 1
+                    }
+                } else if target.isOpenRouterAccount {
+                    let metrics = try await OpenRouterKeyService.fetch(apiKey: apiKey)
+                    let trendSnapshot = metrics.usageDaily.flatMap {
+                        UsageTrendSnapshot(capturedAt: metrics.fetchedAt, metric: .openRouterDailyUsage, valueUSD: $0)
+                    }
+                    guard updateAccount(target, apiKey: apiKey, change: { account in
+                        account.openRouterMetrics = metrics
+                        account.lastUpdated = metrics.fetchedAt
+                        account.lastSyncError = nil
+                        if let trendSnapshot { account.appendUsageTrendSnapshots([trendSnapshot]) }
+                    }) else { continue }
+                    succeeded += 1
+                } else if target.isSiliconFlowAccount {
+                    guard let apiHost = target.siliconFlowAPIHost else {
+                        markSyncError("SiliconFlow 查询只支持官方 api.siliconflow.com 或 api.siliconflow.cn 主机。", for: target)
+                        failed += 1
+                        continue
+                    }
+                    let metrics = try await SiliconFlowUserInfoService.fetch(apiKey: apiKey, apiHost: apiHost)
+                    guard updateAccount(target, apiKey: apiKey, change: { account in
+                        account.siliconFlowMetrics = metrics
+                        account.lastUpdated = metrics.fetchedAt
+                        account.lastSyncError = nil
+                    }) else { continue }
+                    succeeded += 1
+                } else if target.isTogetherAIAccount {
+                    guard URL(string: target.baseURL)?.host?.lowercased() == "api.together.ai" else {
+                        markSyncError("Together 用量查询只支持官方 api.together.ai 主机。", for: target)
+                        failed += 1
+                        continue
+                    }
+                    let metrics = try await TogetherBillingUsageService.fetch(
+                        apiKey: apiKey,
+                        organizationID: target.togetherUsageMetrics?.organizationID
+                    )
+                    let trendSnapshot = UsageTrendSnapshot(
+                        capturedAt: metrics.fetchedAt,
+                        metric: .togetherMonthToDate,
+                        valueUSD: metrics.totalCostUSD,
+                        periodKey: metrics.billingPeriod
+                    )
+                    guard updateAccount(target, apiKey: apiKey, change: { account in
+                        account.togetherUsageMetrics = metrics
+                        account.lastUpdated = metrics.fetchedAt
+                        account.lastSyncError = nil
+                        if let trendSnapshot { account.appendUsageTrendSnapshots([trendSnapshot]) }
+                    }) else { continue }
+                    succeeded += 1
+                } else if target.isFireworksAccount {
+                    guard URL(string: target.baseURL)?.host?.lowercased() == "api.fireworks.ai" else {
+                        markSyncError("Fireworks 用量查询只支持官方 api.fireworks.ai 主机。", for: target)
+                        failed += 1
+                        continue
+                    }
+                    guard let accountID = target.fireworksAccountID?.trimmingCharacters(in: .whitespacesAndNewlines), !accountID.isEmpty else {
+                        markSyncError("请填写 Fireworks Account ID；它不是 API Key。", for: target)
+                        failed += 1
+                        continue
+                    }
+                    let metrics = try await FireworksUsageCostsService.fetch(apiKey: apiKey, accountID: accountID)
+                    guard updateAccount(target, apiKey: apiKey, change: { account in
+                        account.fireworksUsageMetrics = metrics
+                        account.lastUpdated = metrics.fetchedAt
+                        account.lastSyncError = nil
+                    }) else { continue }
+                    succeeded += 1
+                }
+            } catch {
+                guard isCurrentRefreshTarget(target, apiKey: apiKey) else { continue }
+                markSyncError(error.localizedDescription, for: target)
+                failed += 1
+            }
+        }
+
+        var parts = ["已刷新 \(succeeded) 个实时账户"]
+        if failed > 0 { parts.append("\(failed) 个失败或缺少密钥") }
+        if notified > 0 { parts.append("已发送 \(notified) 条低余额提醒") }
+        return parts.joined(separator: "；") + "。"
+    }
+
+    private func markSyncError(_ message: String, for target: ProviderAccount, apiKey: String? = nil) {
+        updateAccountIfCurrent(target, apiKey: apiKey) { $0.lastSyncError = message }
+    }
+
+    func isCurrentRefreshTarget(_ target: ProviderAccount, apiKey: String? = nil) -> Bool {
+        guard let current = accounts.first(where: { $0.id == target.id }),
+              current.providerID == target.providerID,
+              current.baseURL == target.baseURL,
+              current.keychainKey == target.keychainKey,
+              current.monitoringEnabled == target.monitoringEnabled,
+              current.fireworksAccountID == target.fireworksAccountID else { return false }
+        if let apiKey {
+            guard let currentKey = try? KeychainStore.read(for: current.keychainKey, using: keychainOperations),
+                  currentKey == apiKey else { return false }
+        }
+        return true
+    }
+
+    @discardableResult
+    func updateAccount(_ target: ProviderAccount, apiKey: String, change: (inout ProviderAccount) -> Void) -> Bool {
+        guard isCurrentRefreshTarget(target, apiKey: apiKey),
+              let index = accounts.firstIndex(where: { $0.id == target.id }) else { return false }
+        var updated = accounts[index]
+        change(&updated)
+        accounts[index] = updated
+        return true
+    }
+
+    private func updateAccountIfCurrent(_ target: ProviderAccount, apiKey: String? = nil, change: (inout ProviderAccount) -> Void) {
+        guard isCurrentRefreshTarget(target, apiKey: apiKey),
+              let index = accounts.firstIndex(where: { $0.id == target.id }) else { return }
+        var updated = accounts[index]
+        change(&updated)
+        accounts[index] = updated
+    }
+
+    private func persistAccounts() {
+        guard let data = try? JSONEncoder().encode(accounts) else { return }
+        defaults.set(data, forKey: storageKey)
+    }
+}
+
+enum APIKeyRequestSession {
+    static let shared = make()
+
+    static func make(configuration: URLSessionConfiguration = .ephemeral) -> URLSession {
+        URLSession(configuration: configuration, delegate: APIKeyRequestRedirectGuard(), delegateQueue: nil)
+    }
+}
+
+final class APIKeyRequestRedirectGuard: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        // API Key 只应发送给代码中固定的官方接口，不跟随任何服务端重定向。
+        completionHandler(nil)
+    }
+}
+
+private enum DeepSeekBalanceService {
+    static func fetch(apiKey: String) async throws -> DeepSeekBalanceResponse {
+        // 固定使用官方主机，避免把保存的 API Key 发往用户填写的任意地址。
+        let url = URL(string: "https://api.deepseek.com/user/balance")!
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let (data, response) = try await APIKeyRequestSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw DeepSeekBalanceError.invalidResponse
+        }
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            switch httpResponse.statusCode {
+            case 401: throw DeepSeekBalanceError.unauthorized
+            case 403: throw DeepSeekBalanceError.forbidden
+            default: throw DeepSeekBalanceError.httpStatus(httpResponse.statusCode)
+            }
+        }
+        do {
+            return try JSONDecoder().decode(DeepSeekBalanceResponse.self, from: data)
+        } catch {
+            throw DeepSeekBalanceError.invalidResponse
+        }
+    }
+}
+
+private enum OpenRouterKeyService {
+    static func fetch(apiKey: String) async throws -> OpenRouterMetrics {
+        // 固定官方主机，绝不向用户填写的 Base URL 转发 OpenRouter Key。
+        let url = URL(string: "https://openrouter.ai/api/v1/key")!
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let (data, response) = try await APIKeyRequestSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw OpenRouterKeyError.invalidResponse
+        }
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            switch httpResponse.statusCode {
+            case 401: throw OpenRouterKeyError.unauthorized
+            case 403: throw OpenRouterKeyError.forbidden
+            case 429: throw OpenRouterKeyError.rateLimited
+            default: throw OpenRouterKeyError.httpStatus(httpResponse.statusCode)
+            }
+        }
+
+        do {
+            let payload = try JSONDecoder().decode(OpenRouterKeyResponse.self, from: data).data
+            let now = Date()
+            return OpenRouterMetrics(
+                limit: payload.limit,
+                limitRemaining: payload.limitRemaining,
+                limitReset: payload.limitReset,
+                effectiveBudgetScope: payload.effectiveBudget?.scope,
+                effectiveBudgetLimit: payload.effectiveBudget?.limitUSD,
+                effectiveBudgetRemaining: payload.effectiveBudget?.remainingUSD,
+                effectiveBudgetResetInterval: payload.effectiveBudget?.resetInterval,
+                usage: payload.usage,
+                usageDaily: payload.usageDaily,
+                usageWeekly: payload.usageWeekly,
+                usageMonthly: payload.usageMonthly,
+                freeModelDailyUsed: payload.freeModelDailyRequests?.used,
+                freeModelDailyLimit: payload.freeModelDailyRequests?.limit,
+                fetchedAt: now
+            )
+        } catch {
+            throw OpenRouterKeyError.invalidResponse
+        }
+    }
+}
+
+private enum SiliconFlowUserInfoService {
+    static func fetch(apiKey: String, apiHost: String) async throws -> SiliconFlowMetrics {
+        // Only use the two official hosts; never send a saved key to a user-entered arbitrary endpoint.
+        guard apiHost == "api.siliconflow.com" || apiHost == "api.siliconflow.cn",
+              let url = URL(string: "https://\(apiHost)/v1/user/info") else {
+            throw SiliconFlowUserInfoError.invalidResponse
+        }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let (data, response) = try await APIKeyRequestSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw SiliconFlowUserInfoError.invalidResponse
+        }
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            switch httpResponse.statusCode {
+            case 401: throw SiliconFlowUserInfoError.unauthorized
+            case 403: throw SiliconFlowUserInfoError.forbidden
+            case 429: throw SiliconFlowUserInfoError.rateLimited
+            default: throw SiliconFlowUserInfoError.httpStatus(httpResponse.statusCode)
+            }
+        }
+
+        do {
+            let payload = try JSONDecoder().decode(SiliconFlowUserInfoResponse.self, from: data).data
+            guard payload.balance != nil || payload.chargeBalance != nil || payload.totalBalance != nil else {
+                throw SiliconFlowUserInfoError.invalidResponse
+            }
+            return SiliconFlowMetrics(
+                balance: payload.balance,
+                chargeBalance: payload.chargeBalance,
+                totalBalance: payload.totalBalance
+            )
+        } catch let error as SiliconFlowUserInfoError {
+            throw error
+        } catch {
+            throw SiliconFlowUserInfoError.invalidResponse
+        }
+    }
+}
+
+private enum TogetherBillingUsageService {
+    static func fetch(apiKey: String, organizationID: String?) async throws -> TogetherUsageMetrics {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let dateParts = calendar.dateComponents([.year, .month], from: Date())
+        guard let year = dateParts.year, let month = dateParts.month else {
+            throw TogetherBillingUsageError.invalidResponse
+        }
+        let billingPeriod = String(format: "%04d-%02d", year, month)
+
+        // 固定发送至 Together 官方主机。按 UTC 日粒度读取本月，最多 31 个窗口。
+        var components = URLComponents(string: "https://api.together.ai/v1/billing/usage")!
+        var queryItems = [
+            URLQueryItem(name: "month", value: billingPeriod),
+            URLQueryItem(name: "granularity", value: "day"),
+            URLQueryItem(name: "limit", value: "1000")
+        ]
+        if let organizationID, !organizationID.isEmpty {
+            queryItems.append(URLQueryItem(name: "organization_id", value: organizationID))
+        }
+        components.queryItems = queryItems
+        guard let url = components.url else { throw TogetherBillingUsageError.invalidResponse }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let (data, response) = try await APIKeyRequestSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw TogetherBillingUsageError.invalidResponse
+        }
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            switch httpResponse.statusCode {
+            case 401: throw TogetherBillingUsageError.unauthorized
+            case 403: throw TogetherBillingUsageError.forbidden
+            case 404: throw TogetherBillingUsageError.notEnabled
+            case 429: throw TogetherBillingUsageError.rateLimited
+            default: throw TogetherBillingUsageError.httpStatus(httpResponse.statusCode)
+            }
+        }
+
+        do {
+            let report = try JSONDecoder().decode(TogetherBillingUsageReport.self, from: data)
+            guard report.currency == "USD", report.billingPeriod == billingPeriod else {
+                throw TogetherBillingUsageError.invalidResponse
+            }
+            guard !report.organizationID.isEmpty,
+                  organizationID == nil || organizationID == report.organizationID else {
+                throw TogetherBillingUsageError.invalidResponse
+            }
+            // 不显示可能被分页截断的汇总；每日窗口在 limit=1000 时应完整返回。
+            guard report.nextCursor == nil else { throw TogetherBillingUsageError.incompleteReport }
+            let lineItems = report.data.flatMap(\.lineItems)
+            let total = lineItems.reduce(0.0) { $0 + $1.costUSD }
+            guard total.isFinite else { throw TogetherBillingUsageError.invalidResponse }
+            return TogetherUsageMetrics(
+                billingPeriod: report.billingPeriod,
+                totalCostUSD: total,
+                lineItemCount: lineItems.count,
+                organizationID: report.organizationID
+            )
+        } catch let error as TogetherBillingUsageError {
+            throw error
+        } catch {
+            throw TogetherBillingUsageError.invalidResponse
+        }
+    }
+}
+
+private enum FireworksUsageCostsService {
+    private static let officialHost = "api.fireworks.ai"
+    private static let maximumPages = 101
+
+    static func fetch(apiKey: String, accountID: String) async throws -> FireworksUsageMetrics {
+        guard !accountID.isEmpty,
+              let encodedAccountID = accountID.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")),
+              let url = URL(string: "https://\(officialHost)/v1/accounts/\(encodedAccountID)/usageCosts:query") else {
+            throw FireworksUsageCostsError.invalidResponse
+        }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let endTime = Date()
+        let today = calendar.startOfDay(for: endTime)
+        guard let startTime = calendar.date(byAdding: .day, value: -29, to: today) else {
+            throw FireworksUsageCostsError.invalidResponse
+        }
+
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var pageToken: String?
+        var seenPageTokens = Set<String>()
+        var allCosts: [FireworksDailyCost] = []
+        var attributionCompleteness: String?
+        var pageCount = 0
+
+        repeat {
+            pageCount += 1
+            guard pageCount <= maximumPages else { throw FireworksUsageCostsError.incompleteReport }
+            var body: [String: Any] = [
+                "startTime": formatter.string(from: startTime),
+                "endTime": formatter.string(from: endTime),
+                "scope": "SELF",
+                "groupBy": ["DAY"],
+                "pageSize": 1000
+            ]
+            if let pageToken { body["pageToken"] = pageToken }
+
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
+            request.httpMethod = "POST"
+            request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+            let (data, response) = try await APIKeyRequestSession.shared.data(for: request)
+            guard let httpResponse = response as? HTTPURLResponse else {
+                throw FireworksUsageCostsError.invalidResponse
+            }
+            guard (200..<300).contains(httpResponse.statusCode) else {
+                switch httpResponse.statusCode {
+                case 401: throw FireworksUsageCostsError.unauthorized
+                case 403: throw FireworksUsageCostsError.forbidden
+                case 404: throw FireworksUsageCostsError.accountNotFound
+                case 429: throw FireworksUsageCostsError.rateLimited
+                default: throw FireworksUsageCostsError.httpStatus(httpResponse.statusCode)
+                }
+            }
+
+            let page: FireworksUsageCostsPage
+            do {
+                page = try JSONDecoder().decode(FireworksUsageCostsPage.self, from: data)
+            } catch {
+                throw FireworksUsageCostsError.invalidResponse
+            }
+            for row in page.rows {
+                guard let day = parseDate(row.dimensions.startTime) else {
+                    throw FireworksUsageCostsError.invalidResponse
+                }
+                allCosts.append(FireworksDailyCost(
+                    day: day,
+                    currencyCode: row.subtotal.currencyCode,
+                    units: row.subtotal.units,
+                    nanos: row.subtotal.nanos
+                ))
+            }
+            if let value = page.attributionCompleteness, !value.isEmpty {
+                attributionCompleteness = value
+            }
+            pageToken = page.nextPageToken?.isEmpty == false ? page.nextPageToken : nil
+            if let pageToken, !seenPageTokens.insert(pageToken).inserted {
+                throw FireworksUsageCostsError.incompleteReport
+            }
+        } while pageToken != nil
+
+        return FireworksUsageMetrics(
+            startTime: startTime,
+            endTime: endTime,
+            dailyCosts: allCosts.sorted { $0.day < $1.day },
+            attributionCompleteness: attributionCompleteness
+        )
+    }
+
+    private static func parseDate(_ value: String?) -> Date? {
+        guard let value else { return nil }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.date(from: value) ?? {
+            formatter.formatOptions = [.withInternetDateTime]
+            return formatter.date(from: value)
+        }()
+    }
+}
+
+private struct FireworksUsageCostsPage: Decodable {
+    var rows: [FireworksUsageCostRow]
+    var nextPageToken: String?
+    var attributionCompleteness: String?
+
+    enum CodingKeys: String, CodingKey {
+        case rows, nextPageToken, attributionCompleteness
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        rows = try container.decodeIfPresent([FireworksUsageCostRow].self, forKey: .rows) ?? []
+        nextPageToken = try container.decodeIfPresent(String.self, forKey: .nextPageToken)
+        attributionCompleteness = try container.decodeIfPresent(String.self, forKey: .attributionCompleteness)
+    }
+}
+
+private struct FireworksUsageCostRow: Decodable {
+    var dimensions: FireworksUsageCostDimensions
+    var subtotal: FireworksMoneyPayload
+}
+
+private struct FireworksUsageCostDimensions: Decodable {
+    var startTime: String?
+}
+
+private struct FireworksMoneyPayload: Decodable {
+    var currencyCode: String
+    var units: Int64
+    var nanos: Int32
+
+    enum CodingKeys: String, CodingKey {
+        case currencyCode, units, nanos
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        currencyCode = try container.decode(String.self, forKey: .currencyCode)
+        if let value = try? container.decode(Int64.self, forKey: .units) {
+            units = value
+        } else if let text = try? container.decode(String.self, forKey: .units), let value = Int64(text) {
+            units = value
+        } else {
+            throw DecodingError.dataCorruptedError(forKey: .units, in: container, debugDescription: "Invalid Fireworks money units")
+        }
+        if let value = try? container.decode(Int32.self, forKey: .nanos) {
+            nanos = value
+        } else if let text = try? container.decode(String.self, forKey: .nanos), let value = Int32(text) {
+            nanos = value
+        } else {
+            throw DecodingError.dataCorruptedError(forKey: .nanos, in: container, debugDescription: "Invalid Fireworks money nanos")
+        }
+        guard (-999_999_999...999_999_999).contains(nanos) else {
+            throw DecodingError.dataCorruptedError(forKey: .nanos, in: container, debugDescription: "Fireworks money nanos out of range")
+        }
+    }
+}
+
+private enum FireworksUsageCostsError: LocalizedError {
+    case unauthorized
+    case forbidden
+    case accountNotFound
+    case rateLimited
+    case httpStatus(Int)
+    case incompleteReport
+    case invalidResponse
+
+    var errorDescription: String? {
+        switch self {
+        case .unauthorized: return "Fireworks 拒绝了该 API Key（401）。请检查密钥是否有效。"
+        case .forbidden: return "Fireworks 不允许此 API Key 读取当前认证主体的 SELF 成本（403）。"
+        case .accountNotFound: return "Fireworks Account ID 无法识别（404）；请检查账户 ID。"
+        case .rateLimited: return "Fireworks 暂时限制了查询频率（429），请稍后再试。"
+        case .httpStatus(let status): return "Fireworks SELF 成本查询失败（HTTP \(status)）。"
+        case .incompleteReport: return "Fireworks 返回的分页不完整；为避免显示部分费用，本次未更新。"
+        case .invalidResponse: return "Fireworks 返回的数据格式无法识别。"
+        }
+    }
+}
+
+private struct TogetherBillingUsageReport: Decodable {
+    let billingPeriod: String
+    let organizationID: String
+    let currency: String
+    let data: [TogetherBillingUsageWindow]
+    let nextCursor: String?
+
+    enum CodingKeys: String, CodingKey {
+        case currency, data
+        case billingPeriod = "billing_period"
+        case organizationID = "organization_id"
+        case nextCursor = "next_cursor"
+    }
+}
+
+private struct TogetherBillingUsageWindow: Decodable {
+    let lineItems: [TogetherBillingUsageLineItem]
+
+    enum CodingKeys: String, CodingKey {
+        case lineItems = "line_items"
+    }
+}
+
+private struct TogetherBillingUsageLineItem: Decodable {
+    let costUSD: Double
+
+    enum CodingKeys: String, CodingKey {
+        case cost
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let text = try? container.decode(String.self, forKey: .cost),
+           let value = Double(text), value.isFinite {
+            costUSD = value
+            return
+        }
+        if let value = try? container.decode(Double.self, forKey: .cost), value.isFinite {
+            costUSD = value
+            return
+        }
+        throw DecodingError.dataCorruptedError(forKey: .cost, in: container, debugDescription: "Invalid Together cost")
+    }
+}
+
+private enum TogetherBillingUsageError: LocalizedError {
+    case unauthorized
+    case forbidden
+    case notEnabled
+    case rateLimited
+    case httpStatus(Int)
+    case incompleteReport
+    case invalidResponse
+
+    var errorDescription: String? {
+        switch self {
+        case .unauthorized: return "Together 拒绝了该 API Key（401）。请检查密钥是否有效。"
+        case .forbidden: return "Together 不允许此 API Key 读取组织级用量（403）。"
+        case .notEnabled: return "Together 组织级账单用量 Beta 尚未对此组织启用（404）。"
+        case .rateLimited: return "Together 暂时限制了查询频率（429），请稍后再试。"
+        case .httpStatus(let status): return "Together 组织级用量查询失败（HTTP \(status)）。"
+        case .incompleteReport: return "Together 返回了分页中的部分报告；为避免显示不完整汇总，本次未更新。"
+        case .invalidResponse: return "Together Beta 接口返回的数据格式或计费周期无法识别。"
+        }
+    }
+}
+
+private struct SiliconFlowUserInfoResponse: Decodable {
+    let data: SiliconFlowUserInfoPayload
+}
+
+private struct SiliconFlowUserInfoPayload: Decodable {
+    let balance: Double?
+    let chargeBalance: Double?
+    let totalBalance: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case balance, chargeBalance, totalBalance
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        balance = try Self.decodeNumber(from: container, key: .balance)
+        chargeBalance = try Self.decodeNumber(from: container, key: .chargeBalance)
+        totalBalance = try Self.decodeNumber(from: container, key: .totalBalance)
+    }
+
+    private static func decodeNumber(from container: KeyedDecodingContainer<CodingKeys>, key: CodingKeys) throws -> Double? {
+        guard container.contains(key) else { return nil }
+        if try container.decodeNil(forKey: key) { return nil }
+        if let value = try? container.decode(String.self, forKey: key), let parsed = Double(value), parsed.isFinite {
+            return parsed
+        }
+        if let value = try? container.decode(Double.self, forKey: key), value.isFinite {
+            return value
+        }
+        throw DecodingError.dataCorruptedError(forKey: key, in: container, debugDescription: "Invalid SiliconFlow numeric field")
+    }
+}
+
+private enum SiliconFlowUserInfoError: LocalizedError {
+    case unauthorized
+    case forbidden
+    case rateLimited
+    case httpStatus(Int)
+    case invalidResponse
+
+    var errorDescription: String? {
+        switch self {
+        case .unauthorized: return "SiliconFlow 拒绝了该 API Key（401）。请检查密钥是否有效。"
+        case .forbidden: return "SiliconFlow 不允许该 API Key 查询用户信息（403）。"
+        case .rateLimited: return "SiliconFlow 暂时限制了查询频率（429），请稍后再试。"
+        case .httpStatus(let status): return "SiliconFlow 用户信息查询失败（HTTP \(status)）。"
+        case .invalidResponse: return "SiliconFlow 返回的数据格式无法识别。"
+        }
+    }
+}
+
+private struct OpenRouterKeyResponse: Decodable {
+    let data: OpenRouterKeyPayload
+}
+
+private struct OpenRouterKeyPayload: Decodable {
+    let limit: Double?
+    let limitRemaining: Double?
+    let limitReset: String?
+    let effectiveBudget: OpenRouterEffectiveBudgetPayload?
+    let usage: Double?
+    let usageDaily: Double?
+    let usageWeekly: Double?
+    let usageMonthly: Double?
+    let freeModelDailyRequests: OpenRouterFreeModelRequests?
+
+    enum CodingKeys: String, CodingKey {
+        case limit, usage
+        case limitRemaining = "limit_remaining"
+        case limitReset = "limit_reset"
+        case effectiveBudget = "effective_budget"
+        case usageDaily = "usage_daily"
+        case usageWeekly = "usage_weekly"
+        case usageMonthly = "usage_monthly"
+        case freeModelDailyRequests = "free_model_daily_requests"
+    }
+}
+
+private struct OpenRouterEffectiveBudgetPayload: Decodable {
+    let scope: String?
+    let limitUSD: Double?
+    let remainingUSD: Double?
+    let resetInterval: String?
+
+    enum CodingKeys: String, CodingKey {
+        case scope
+        case limitUSD = "limit_usd"
+        case remainingUSD = "remaining_usd"
+        case resetInterval = "reset_interval"
+    }
+}
+
+private struct OpenRouterFreeModelRequests: Decodable {
+    let used: Int?
+    let limit: Int?
+}
+
+private enum OpenRouterKeyError: LocalizedError {
+    case unauthorized
+    case forbidden
+    case rateLimited
+    case httpStatus(Int)
+    case invalidResponse
+
+    var errorDescription: String? {
+        switch self {
+        case .unauthorized: return "OpenRouter 拒绝了该 API Key（401）。请检查密钥是否有效。"
+        case .forbidden: return "OpenRouter 不允许该 API Key 查询 Key 用量（403）。"
+        case .rateLimited: return "OpenRouter 暂时限制了查询频率（429），请稍后再试。"
+        case .httpStatus(let status): return "OpenRouter Key 用量查询失败（HTTP \(status)）。"
+        case .invalidResponse: return "OpenRouter 返回的数据格式无法识别。"
+        }
+    }
+}
+
+private struct DeepSeekBalanceResponse: Decodable {
+    let isAvailable: Bool
+    let balanceInfos: [DeepSeekBalanceInfoPayload]
+
+    enum CodingKeys: String, CodingKey {
+        case isAvailable = "is_available"
+        case balanceInfos = "balance_infos"
+    }
+}
+
+private struct DeepSeekBalanceInfoPayload: Decodable {
+    let currency: String
+    let totalBalance: Double
+    let grantedBalance: Double
+    let toppedUpBalance: Double
+
+    enum CodingKeys: String, CodingKey {
+        case currency
+        case totalBalance = "total_balance"
+        case grantedBalance = "granted_balance"
+        case toppedUpBalance = "topped_up_balance"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        currency = try container.decode(String.self, forKey: .currency)
+        totalBalance = try Self.decodeAmount(from: container, key: .totalBalance)
+        grantedBalance = try Self.decodeAmount(from: container, key: .grantedBalance)
+        toppedUpBalance = try Self.decodeAmount(from: container, key: .toppedUpBalance)
+    }
+
+    private static func decodeAmount(from container: KeyedDecodingContainer<CodingKeys>, key: CodingKeys) throws -> Double {
+        if let text = try? container.decode(String.self, forKey: key), let value = Double(text), value.isFinite {
+            return value
+        }
+        if let value = try? container.decode(Double.self, forKey: key), value.isFinite {
+            return value
+        }
+        throw DecodingError.dataCorruptedError(forKey: key, in: container, debugDescription: "Invalid balance amount")
+    }
+}
+
+private enum DeepSeekBalanceError: LocalizedError {
+    case unauthorized
+    case forbidden
+    case httpStatus(Int)
+    case invalidResponse
+
+    var errorDescription: String? {
+        switch self {
+        case .unauthorized: return "DeepSeek 拒绝了该 API Key（401）。请检查密钥是否有效。"
+        case .forbidden: return "DeepSeek 不允许该 API Key 查询余额（403）。"
+        case .httpStatus(let status): return "DeepSeek 余额查询失败（HTTP \(status)）。"
+        case .invalidResponse: return "DeepSeek 返回的数据格式无法识别。"
+        }
+    }
+}
+
+enum LocalBalanceNotifications {
+    static func requestAuthorization() async -> Bool {
+        await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                continuation.resume(returning: granted)
+            }
+        }
+    }
+
+    static func sendLowBalance(accountName: String, balance: Double, threshold: Double) async {
+        let content = UNMutableNotificationContent()
+        content.title = "API 余额偏低"
+        content.body = "\(accountName) 的 CNY 余额约为 ¥\(String(format: "%.2f", balance))，低于提醒阈值 ¥\(String(format: "%.2f", threshold))。"
+        content.sound = .default
+        let request = UNNotificationRequest(identifier: "apiwallet.lowbalance.\(UUID().uuidString)", content: content, trigger: nil)
+        await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().add(request) { _ in continuation.resume() }
+        }
+    }
+}
+
+
+struct ProviderModelRecord: Identifiable, Equatable {
+    let id: String
+    let displayName: String
+    let description: String?
+    let isOfficiallyFree: Bool
+    let pricingText: String?
+
+    func matchesSearchTerm(_ term: String) -> Bool {
+        let query = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return true }
+        return [displayName, id, description ?? "", pricingText ?? ""]
+            .contains { $0.localizedCaseInsensitiveContains(query) }
+    }
+}
+
+enum OfficialHTTPSOrigin {
+    static func matches(_ candidate: URL, expected: URL) -> Bool {
+        guard expected.scheme?.lowercased() == "https",
+              candidate.scheme?.lowercased() == "https",
+              expected.user == nil, expected.password == nil,
+              candidate.user == nil, candidate.password == nil,
+              let expectedHost = expected.host?.lowercased(),
+              let candidateHost = candidate.host?.lowercased() else { return false }
+        return expectedHost == candidateHost && effectivePort(expected) == effectivePort(candidate)
+    }
+
+    private static func effectivePort(_ url: URL) -> Int {
+        url.port ?? 443
+    }
+}
+
+enum ModelCatalogService {
+    private static let maximumPages = 100
+
+    static func fetch(provider: ProviderTemplate, apiKey: String?) async throws -> [ProviderModelRecord] {
+        if provider.catalogRequiresAPIKey, apiKey?.isEmpty != false {
+            throw ModelCatalogError.missingAPIKey(provider.name)
+        }
+        guard let officialURL = URL(string: provider.officialModelsURL),
+              let baseURL = URL(string: provider.baseURL),
+              OfficialHTTPSOrigin.matches(officialURL, expected: baseURL),
+              let officialHost = officialURL.host?.lowercased() else {
+            throw ModelCatalogError.invalidConfiguration
+        }
+
+        var collected: [ProviderModelRecord] = []
+        var seenIDs = Set<String>()
+        var pageToken: String?
+        var lastToken: String?
+        var finished = false
+
+        for _ in 0..<maximumPages {
+            let url = try makeURL(provider: provider, pageToken: pageToken)
+            guard OfficialHTTPSOrigin.matches(url, expected: officialURL),
+                  url.host?.lowercased() == officialHost else { throw ModelCatalogError.invalidConfiguration }
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+            request.httpMethod = "GET"
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+            switch provider.id {
+            case "deepseek", "openai":
+                request.setValue("Bearer \(apiKey ?? "")", forHTTPHeaderField: "Authorization")
+            case "anthropic":
+                request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+                request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            case "gemini":
+                request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+            default:
+                break
+            }
+
+            let redirectGuard = OfficialCatalogRedirectGuard(allowedOrigin: officialURL)
+            let session = URLSession(configuration: .ephemeral, delegate: redirectGuard, delegateQueue: nil)
+            defer { session.finishTasksAndInvalidate() }
+            let data: Data
+            let response: URLResponse
+            do {
+                (data, response) = try await session.data(for: request)
+            } catch {
+                throw ModelCatalogError.network
+            }
+            guard let httpResponse = response as? HTTPURLResponse else { throw ModelCatalogError.invalidResponse }
+            guard (200..<300).contains(httpResponse.statusCode) else {
+                switch httpResponse.statusCode {
+                case 401, 403: throw ModelCatalogError.unauthorized(provider.name)
+                case 429: throw ModelCatalogError.rateLimited(provider.name)
+                default: throw ModelCatalogError.httpStatus(provider.name, httpResponse.statusCode)
+                }
+            }
+
+            let payload: [String: Any]
+            do {
+                guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                    throw ModelCatalogError.invalidResponse
+                }
+                payload = object
+            } catch let error as ModelCatalogError {
+                throw error
+            } catch {
+                throw ModelCatalogError.invalidResponse
+            }
+
+            guard let rows = (provider.id == "gemini" ? payload["models"] : payload["data"]) as? [[String: Any]] else {
+                throw ModelCatalogError.invalidResponse
+            }
+            for row in rows {
+                guard let record = makeRecord(row, providerID: provider.id), seenIDs.insert(record.id).inserted else { continue }
+                collected.append(record)
+            }
+
+            let next: String?
+            if provider.id == "gemini" {
+                next = payload["nextPageToken"] as? String
+            } else if provider.id == "anthropic", (payload["has_more"] as? Bool) == true {
+                guard let cursor = payload["last_id"] as? String, !cursor.isEmpty else {
+                    throw ModelCatalogError.incompleteResults
+                }
+                next = cursor
+            } else if provider.id == "openai", (payload["has_more"] as? Bool) == true {
+                guard let cursor = payload["last_id"] as? String ?? payload["lastID"] as? String,
+                      !cursor.isEmpty else {
+                    throw ModelCatalogError.incompleteResults
+                }
+                next = cursor
+            } else {
+                next = nil
+            }
+
+            guard let next, !next.isEmpty else {
+                finished = true
+                break
+            }
+            guard next != pageToken, next != lastToken else { throw ModelCatalogError.incompleteResults }
+            lastToken = pageToken
+            pageToken = next
+        }
+
+        guard finished else { throw ModelCatalogError.incompleteResults }
+        return collected
+    }
+
+    private static func makeURL(provider: ProviderTemplate, pageToken: String?) throws -> URL {
+        guard var components = URLComponents(string: provider.officialModelsURL) else {
+            throw ModelCatalogError.invalidConfiguration
+        }
+        var queryItems: [URLQueryItem] = []
+        switch provider.id {
+        case "openai":
+            if let pageToken { queryItems.append(URLQueryItem(name: "after", value: pageToken)) }
+        case "anthropic":
+            queryItems.append(URLQueryItem(name: "limit", value: "1000"))
+            if let pageToken { queryItems.append(URLQueryItem(name: "after_id", value: pageToken)) }
+        case "gemini":
+            queryItems.append(URLQueryItem(name: "pageSize", value: "1000"))
+            if let pageToken { queryItems.append(URLQueryItem(name: "pageToken", value: pageToken)) }
+        default:
+            break
+        }
+        components.queryItems = queryItems.isEmpty ? nil : queryItems
+        guard let url = components.url else { throw ModelCatalogError.invalidConfiguration }
+        return url
+    }
+
+    private static func makeRecord(_ row: [String: Any], providerID: String) -> ProviderModelRecord? {
+        let rawID = row["id"] as? String
+        let baseModelID = row["baseModelId"] as? String
+        let resourceName = row["name"] as? String
+        let id: String
+        if providerID == "gemini", let baseModelID, !baseModelID.isEmpty {
+            id = baseModelID
+        } else if let rawID, !rawID.isEmpty {
+            id = rawID
+        } else if let resourceName, !resourceName.isEmpty {
+            id = resourceName.hasPrefix("models/") ? String(resourceName.dropFirst("models/".count)) : resourceName
+        } else {
+            return nil
+        }
+
+        let name = (row["display_name"] as? String)
+            ?? (row["displayName"] as? String)
+            ?? (row["name"] as? String)
+            ?? id
+        let detail = row["description"] as? String
+        let pricing = row["pricing"] as? [String: Any]
+        let promptPrice = numeric(pricing?["prompt"])
+        let completionPrice = numeric(pricing?["completion"])
+        let isOpenRouterFree = providerID == "openrouter" && (
+            id.hasSuffix(":free") || (promptPrice == 0 && completionPrice == 0)
+        )
+        let priceText: String?
+        if providerID == "openrouter", let promptPrice, let completionPrice {
+            priceText = "输入 \(promptPrice.formatted(.number.precision(.fractionLength(0...10)))) · 输出 \(completionPrice.formatted(.number.precision(.fractionLength(0...10)))) USD/token"
+        } else {
+            priceText = nil
+        }
+        return ProviderModelRecord(id: id, displayName: name, description: detail, isOfficiallyFree: isOpenRouterFree, pricingText: priceText)
+    }
+
+    private static func numeric(_ value: Any?) -> Double? {
+        if let text = value as? String { return Double(text) }
+        if let number = value as? NSNumber { return number.doubleValue }
+        return nil
+    }
+}
+
+private final class OfficialCatalogRedirectGuard: NSObject, URLSessionTaskDelegate {
+    private let allowedOrigin: URL
+
+    init(allowedOrigin: URL) {
+        self.allowedOrigin = allowedOrigin
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        guard let redirectURL = request.url,
+              OfficialHTTPSOrigin.matches(redirectURL, expected: allowedOrigin) else {
+            completionHandler(nil)
+            return
+        }
+        completionHandler(request)
+    }
+}
+
+private enum ModelCatalogError: LocalizedError {
+    case missingAPIKey(String)
+    case unauthorized(String)
+    case rateLimited(String)
+    case httpStatus(String, Int)
+    case network
+    case invalidResponse
+    case invalidConfiguration
+    case incompleteResults
+
+    var errorDescription: String? {
+        switch self {
+        case .missingAPIKey(let provider): return "请先添加并保存 \(provider) API Key，再手动刷新官方模型目录。"
+        case .unauthorized(let provider): return "\(provider) 官方模型目录拒绝此 Key（401/403）；请检查 Key 或 API 权限。"
+        case .rateLimited(let provider): return "\(provider) 官方模型目录暂时限流（429），请稍后再试。"
+        case .httpStatus(let provider, let code): return "\(provider) 官方模型目录请求失败（HTTP \(code)）。"
+        case .network: return "网络连接失败；没有将密钥发送到自定义主机。"
+        case .invalidResponse: return "官方模型目录返回的数据格式无法识别；未覆盖上次成功结果。"
+        case .invalidConfiguration: return "该厂商的官方目录地址配置无效；为保护密钥，本次没有发起请求。"
+        case .incompleteResults: return "官方模型目录分页未完整返回；为避免显示部分清单，本次未更新。"
+        }
+    }
+}
