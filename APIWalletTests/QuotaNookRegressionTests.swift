@@ -205,6 +205,30 @@ final class UsageTrendSnapshotRegressionTests: XCTestCase {
         XCTAssertEqual(account.usageTrendSnapshots.last?.valueUSD, 500)
     }
 
+    func testDecodingOversizedTrendHistoryKeepsLatest500ObservationsPerMetric() throws {
+        let observations = (0...500).compactMap { index in
+            UsageTrendSnapshot(
+                capturedAt: Date(timeIntervalSince1970: TimeInterval(index)),
+                metric: .openRouterDailyUsage,
+                valueUSD: Double(index)
+            )
+        }
+        let storedAccount = ProviderAccount(
+            name: "OpenRouter",
+            baseURL: "https://openrouter.ai/api/v1",
+            keychainKey: "fixture-key",
+            monitoringEnabled: true,
+            usageTrendSnapshots: observations
+        )
+        let data = try JSONEncoder().encode(storedAccount)
+
+        let account = try JSONDecoder().decode(ProviderAccount.self, from: data)
+
+        XCTAssertEqual(account.usageTrendSnapshots.count, 500)
+        XCTAssertEqual(account.usageTrendSnapshots.first?.valueUSD, 1)
+        XCTAssertEqual(account.usageTrendSnapshots.last?.valueUSD, 500)
+    }
+
     func testTrendSnapshotRejectsNonFiniteValues() {
         XCTAssertNil(UsageTrendSnapshot(metric: .openRouterDailyUsage, valueUSD: .infinity))
     }

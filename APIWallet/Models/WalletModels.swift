@@ -346,6 +346,10 @@ struct ProviderAccount: Identifiable, Codable {
     mutating func appendUsageTrendSnapshots(_ snapshots: [UsageTrendSnapshot], limitPerMetric: Int = 500) {
         guard !snapshots.isEmpty else { return }
         usageTrendSnapshots.append(contentsOf: snapshots)
+        trimUsageTrendSnapshots(limitPerMetric: limitPerMetric)
+    }
+
+    private mutating func trimUsageTrendSnapshots(limitPerMetric: Int = 500) {
         let keepCount = max(limitPerMetric, 0)
         for metric in UsageTrendMetric.allCases {
             let retainedIDs = Set(
@@ -391,6 +395,7 @@ struct ProviderAccount: Identifiable, Codable {
         fireworksAccountID = try container.decodeIfPresent(String.self, forKey: .fireworksAccountID)
         fireworksUsageMetrics = try container.decodeIfPresent(FireworksUsageMetrics.self, forKey: .fireworksUsageMetrics)
         usageTrendSnapshots = try container.decodeIfPresent([UsageTrendSnapshot].self, forKey: .usageTrendSnapshots) ?? []
+        trimUsageTrendSnapshots()
     }
 
     func encode(to encoder: Encoder) throws {
