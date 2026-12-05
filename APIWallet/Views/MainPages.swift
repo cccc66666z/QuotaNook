@@ -15,8 +15,8 @@ struct HomeView: View {
                 balanceSummary
                 overviewStats
                 accountEntry
-                Text("手动刷新只读取已启用服务商的官方只读接口。余额、Key 用量、Fireworks SELF 费用与 Together 组织级用量保持各自口径，不跨项相加。")
-                    .font(.system(size: 11))
+                Text("仅读取已启用账户的官方数据；余额与用量分开展示。")
+                    .font(.footnote)
                     .foregroundStyle(WalletColors.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 3)
@@ -24,7 +24,7 @@ struct HomeView: View {
             }
             .padding(.horizontal, 22)
             .padding(.top, 18)
-            .padding(.bottom, 22)
+            .padding(.bottom, 56)
         }
         .alert("QuotaNook", isPresented: $isShowingAlert) {
             Button("好", role: .cancel) { alertMessage = nil }
@@ -134,8 +134,8 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("暂无官方余额数据")
                         .font(.system(size: 21, weight: .semibold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
-                    Text("未返回余额不代表余额为 0；OpenRouter Key 额度另行显示。")
-                        .font(.system(size: 11)).foregroundStyle(WalletColors.primaryText.opacity(0.72))
+                    Text("未返回不代表余额为 0；Key 额度见账户卡片。")
+                        .font(.footnote).foregroundStyle(WalletColors.primaryText.opacity(0.72))
                 }
                 .padding(.top, 13)
             } else {
@@ -144,7 +144,7 @@ struct HomeView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(total.currency).font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
                             Text(total.formattedAmount)
-                                .font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
+                                .font(.system(.title3, design: .rounded, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
                                 .lineLimit(1).minimumScaleFactor(0.78)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,8 +152,9 @@ struct HomeView: View {
                 }
                 .padding(.top, 14)
             }
-            Text("只列出官方余额接口实际返回的币种，各币种分别统计且不做汇率换算；缺少 USD 等币种不视为 0。Fireworks SELF 费用、OpenRouter Key 额度、Together 组织级 USD 用量与 SiliconFlow 未注明单位的字段均分开显示。")
-                .font(.system(size: 11)).foregroundStyle(WalletColors.primaryText.opacity(0.58)).padding(.top, 4)
+            Text("仅汇总官方返回的余额，按原币种展示、不换算；Key 额度、组织用量和未知单位字段分开显示。")
+                .font(.footnote).foregroundStyle(WalletColors.primaryText.opacity(0.66))
+                .fixedSize(horizontal: false, vertical: true).lineSpacing(2).padding(.top, 8)
             Rectangle().fill(WalletColors.primaryText.opacity(0.12)).frame(height: 1).padding(.vertical, 16)
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -495,37 +496,45 @@ private struct HomeAccountCard: View {
     var body: some View {
         WalletCard {
             VStack(spacing: 14) {
-                HStack(spacing: 12) {
-                    ProviderBadge(name: account.name, providerID: account.providerIconID, size: 42)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(account.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                        Text(account.baseURL).font(.system(size: 11)).foregroundStyle(WalletColors.muted).lineLimit(1)
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 12) {
+                        ProviderBadge(name: account.name, providerID: account.providerIconID, size: 42)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(account.name).font(.headline.weight(.semibold)).foregroundStyle(WalletColors.primaryText)
+                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                            Text(account.baseURL).font(.caption).foregroundStyle(WalletColors.muted)
+                                .lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(1)
                     }
-                    Spacer(minLength: 4)
-                    statusBadge
-                    if showsActions {
-                        Button(action: onCopy) {
-                            Image(systemName: "doc.on.doc").font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(WalletColors.accent).padding(8)
-                                .background(WalletColors.panelLight, in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("复制 API Key")
-                        Menu {
-                            Button(action: onEdit) {
-                                Label("编辑账户", systemImage: "pencil")
+                    HStack(spacing: 8) {
+                        statusBadge
+                        Spacer(minLength: 4)
+                        if showsActions {
+                            Button(action: onCopy) {
+                                Image(systemName: "doc.on.doc").font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(WalletColors.accent).padding(8)
+                                    .background(WalletColors.panelLight, in: Circle())
                             }
-                            Button(role: .destructive, action: onDelete) {
-                                Label("删除账户和 Key", systemImage: "trash")
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("复制 API Key")
+                            Menu {
+                                Button(action: onEdit) {
+                                    Label("编辑账户", systemImage: "pencil")
+                                }
+                                Button(role: .destructive, action: onDelete) {
+                                    Label("删除账户和 Key", systemImage: "trash")
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(WalletColors.muted)
+                                    .padding(8)
+                                    .background(WalletColors.panelLight, in: Circle())
                             }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(WalletColors.muted)
-                                .padding(8)
-                                .background(WalletColors.panelLight, in: Circle())
+                            .accessibilityLabel("管理账户")
                         }
-                        .accessibilityLabel("管理账户")
                     }
                 }
                 HStack(alignment: .bottom) {
@@ -534,7 +543,7 @@ private struct HomeAccountCard: View {
                             Text("近 30 日费用总额 · SELF")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             Text(account.fireworksUsageMetrics.map { $0.dailyCosts.isEmpty ? "无费用记录" : $0.formattedTotalsByCurrency } ?? "未同步")
-                                .font(.system(size: 18, weight: .semibold, design: .rounded))
+                                .font(.system(.title3, design: .rounded, weight: .semibold))
                                 .foregroundStyle(account.fireworksUsageMetrics == nil ? WalletColors.muted : WalletColors.primaryText)
                                 .lineLimit(1).minimumScaleFactor(0.72)
                             Text("当前认证主体 · 非余额")
@@ -543,30 +552,34 @@ private struct HomeAccountCard: View {
                             Text(account.openRouterMetrics?.effectiveBudgetScope == nil ? "Key 额度余量" : "生效预算余量")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             Text(openRouterRemainingText)
-                                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                                .font(.system(.title3, design: .rounded, weight: .semibold))
                                 .foregroundStyle(account.openRouterMetrics == nil ? WalletColors.muted : WalletColors.primaryText)
+                                .lineLimit(1).minimumScaleFactor(0.78)
                             Text("本月用量  \(money(account.openRouterMetrics?.usageMonthly))")
                                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                         } else if account.isSiliconFlowAccount {
                             Text("totalBalance · 单位未注明")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             Text(account.siliconFlowMetrics == nil ? "未同步" : rawMetric(account.siliconFlowMetrics?.totalBalance))
-                                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                                .font(.system(.title3, design: .rounded, weight: .semibold))
                                 .foregroundStyle(account.siliconFlowMetrics == nil ? WalletColors.muted : WalletColors.primaryText)
+                                .lineLimit(1).minimumScaleFactor(0.78)
                             Text("SiliconFlow 官方原始字段")
                                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                         } else if account.isTogetherAIAccount {
                             Text("组织当月用量 · USD")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             Text(account.togetherUsageMetrics.map { money($0.totalCostUSD) } ?? "未同步")
-                                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                                .font(.system(.title3, design: .rounded, weight: .semibold))
                                 .foregroundStyle(account.togetherUsageMetrics == nil ? WalletColors.muted : WalletColors.primaryText)
+                                .lineLimit(1).minimumScaleFactor(0.78)
                             Text("组织级 · 非单 Key 用量 · Beta")
                                 .font(.system(size: 10)).foregroundStyle(WalletColors.warning)
                         } else {
                             Text("当前余额").font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             Text(account.formattedBalance())
-                                .font(.system(size: 20, weight: .semibold)).foregroundStyle(account.primaryBalance == nil ? WalletColors.muted : WalletColors.primaryText)
+                                .font(.system(.title3, weight: .semibold)).foregroundStyle(account.primaryBalance == nil ? WalletColors.muted : WalletColors.primaryText)
+                                .lineLimit(1).minimumScaleFactor(0.78)
                             if let primary = account.primaryBalance {
                                 Text("赠额 \(primary.symbol)\(String(format: "%.2f", primary.grantedBalance)) · 充值 \(primary.symbol)\(String(format: "%.2f", primary.toppedUpBalance))")
                                     .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
@@ -583,27 +596,27 @@ private struct HomeAccountCard: View {
                             Text("SELF").font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
                             Text("按 UTC 日").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                         }
-                        .frame(width: 92, height: 30)
+                        .frame(width: 72, height: 30)
                     } else if account.isOpenRouterAccount {
                         VStack(alignment: .trailing, spacing: 3) {
                             Text("UTC").font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
                             Text("日 · 周 · 月").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                         }
-                        .frame(width: 92, height: 30)
+                        .frame(width: 72, height: 30)
                     } else if account.isSiliconFlowAccount {
                         VStack(alignment: .trailing, spacing: 3) {
                             Image(systemName: "info.circle").font(.system(size: 14)).foregroundStyle(WalletColors.accent)
                             Text("单位未知").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                         }
-                        .frame(width: 92, height: 30)
+                        .frame(width: 72, height: 30)
                     } else if account.isTogetherAIAccount {
                         VStack(alignment: .trailing, spacing: 3) {
                             Text("USD").font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
                             Text("组织 · Beta").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                         }
-                        .frame(width: 92, height: 30)
+                        .frame(width: 72, height: 30)
                     } else {
-                        BalanceSparkline(values: cnyHistory, color: WalletColors.accent).frame(width: 92, height: 30)
+                        BalanceSparkline(values: cnyHistory, color: WalletColors.accent).frame(width: 72, height: 30)
                     }
                 }
                 if account.isSiliconFlowAccount {
@@ -710,7 +723,8 @@ private struct HomeAccountCard: View {
     private func metadataCell(_ title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.system(size: 9)).foregroundStyle(WalletColors.muted)
-            Text(value).font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.primaryText).lineLimit(1)
+            Text(value).font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1318,18 +1332,18 @@ struct UsageView: View {
                     }
                 }
                 Text(selectedAccount?.isFireworksAccount == true
-                     ? "Fireworks 使用固定官方接口按 UTC 日查询近 30 天的 SELF 成本，表示当前认证主体而不是单 API Key 或整个组织；币种照接口返回展示，且与余额分开。成本数据可能延迟。"
+                     ? "近 30 日 Fireworks SELF 成本，按 UTC 日汇总。属于当前认证主体，不是单 Key 或组织余额；数据可能延迟。"
                      : selectedAccount?.isOpenRouterAccount == true
-                     ? "OpenRouter 返回的是当前 Key 的剩余额度和 UTC 日／周／月用量，不是整个账户余额。"
+                     ? "显示当前 Key 的额度余量及 UTC 日／周／月用量，不是账户余额。"
                      : selectedAccount?.isSiliconFlowAccount == true
-                        ? "SiliconFlow 官方 user info 返回 balance、chargeBalance、totalBalance；公开 Schema 未注明币种或单位，所以保留原字段名并只显示原始值。"
-                        : selectedAccount?.isDeepSeekAccount == true
-                            ? "DeepSeek 每次手动刷新会保存余额快照；余额差额只是变化线索，不是服务商账单。"
-                            : selectedAccount?.isTogetherAIAccount == true
-                                ? "Together Billing Usage 是 Beta 组织级数据：统计所属组织当月 USD 用量，不是当前 Key 或项目专属；数据可能延迟，且与余额完全分开。"
-                                : "所选服务商暂未接入官方用量接口；目前只在本机保存密钥。")
-                    .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+                        ? "保留 SiliconFlow 官方原始字段；公开 Schema 未注明单位，不加货币符号或纳入余额合计。"
+                     : selectedAccount?.isDeepSeekAccount == true
+                            ? "余额快照仅反映变化，不是账单消费；充值或赠额也会影响差额。"
+                     : selectedAccount?.isTogetherAIAccount == true
+                                ? "Beta 组织级当月 USD 用量，不是单 Key／项目账单；数据可能延迟，且与余额分开。"
+                                : "此服务商尚未接入官方用量接口；API Key 仅保存在本机。")
+                    .font(.footnote).foregroundStyle(WalletColors.muted)
+                    .fixedSize(horizontal: false, vertical: true).lineSpacing(2)
                 if pinnedAccountID == nil && store.accounts.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -1515,7 +1529,7 @@ struct UsageView: View {
                 }
                 Spacer(minLength: 18)
             }
-            .padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 22)
+            .padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 72)
         }
     }
 }
