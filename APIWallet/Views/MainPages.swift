@@ -1021,6 +1021,8 @@ struct ModelDirectoryView: View {
                         .background(WalletColors.panelLight, in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("复制模型 ID")
+                .accessibilityHint("将 \(model.id) 复制到剪贴板")
             }
             if let pricingText = model.pricingText {
                 Text(pricingText).font(.system(size: 9)).foregroundStyle(WalletColors.muted)
