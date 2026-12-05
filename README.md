@@ -52,4 +52,4 @@ APIWalletTests/            Regression tests
 
 QuotaNook is licensed under the GNU General Public License, version 3 (GPL-3.0-only). The standard text published by the Free Software Foundation is included in [`LICENSE`](LICENSE). No project-specific copyright holder or source-file license header has been added.
 
-This proposal does not include a separate contribution guide or contributor agreement. See `LICENSE` for the license terms.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for contribution guidelines and [`LICENSE`](LICENSE) for the license terms.
