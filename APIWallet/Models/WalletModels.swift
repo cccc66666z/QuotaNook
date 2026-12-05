@@ -280,7 +280,8 @@ struct ProviderAccount: Identifiable, Codable {
     /// 仅 DeepSeek 有官方币种余额接口；其他服务商的额度／用量不作为账户余额显示。
     var primaryBalance: BalanceInfo? {
         guard isDeepSeekAccount else { return nil }
-        return balanceInfos.first(where: { $0.currency.uppercased() == "CNY" }) ?? balanceInfos.first
+        // Keep the API's currency order and spotlight its first non-zero native balance.
+        return balanceInfos.first(where: { $0.totalBalance != 0 }) ?? balanceInfos.first
     }
 
     var balance: Double? { primaryBalance?.totalBalance }
