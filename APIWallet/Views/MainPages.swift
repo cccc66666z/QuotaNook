@@ -1244,7 +1244,7 @@ struct UsageView: View {
     @EnvironmentObject private var store: WalletStore
     private let pinnedAccountID: UUID?
     @State private var selectedAccountID: UUID? = nil
-    @State private var selectedCurrency = "CNY"
+    @State private var selectedCurrency: String?
 
     init(pinnedAccountID: UUID? = nil) {
         self.pinnedAccountID = pinnedAccountID
@@ -1271,8 +1271,8 @@ struct UsageView: View {
     }
 
     private var currency: String {
-        if availableCurrencies.contains(selectedCurrency) { return selectedCurrency }
-        return selectedAccount?.balanceCurrency?.uppercased() ?? availableCurrencies.first ?? "CNY"
+        if let selectedCurrency, availableCurrencies.contains(selectedCurrency) { return selectedCurrency }
+        return selectedAccount?.primaryBalance?.currency.uppercased() ?? availableCurrencies.first ?? "CNY"
     }
 
     private var history: [BalanceHistoryPoint] {

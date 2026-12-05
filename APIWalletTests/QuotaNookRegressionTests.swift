@@ -368,6 +368,85 @@ final class WalletStoreAccountEditingRegressionTests: XCTestCase {
     }
 }
 
+final class CurrencyBalanceRegressionTests: XCTestCase {
+    func testCNYAccountKeepsOnlyTheReturnedCNYBalance() async throws {
+        let suiteName = "QuotaNookCNYBalanceTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        try await MainActor.run {
+            let store = WalletStore(defaults: defaults)
+            let account = Self.deepSeekAccount(balanceInfos: [
+                BalanceInfo(currency: "CNY", totalBalance: 12.5, grantedBalance: 2.5, toppedUpBalance: 10)
+            ])
+            store.accounts = [account]
+
+            XCTAssertEqual(account.primaryBalance?.currency, "CNY")
+            XCTAssertEqual(store.currencyBalanceTotals, [CurrencyBalanceTotal(currency: "CNY", amount: 12.5)])
+            XCTAssertTrue(account.primaryBalance?.formattedTotal.hasPrefix("¥") == true)
+        }
+    }
+
+    func testUSDAccountUsesItsReturnedUSDValueAsTheDefault() async throws {
+        let suiteName = "QuotaNookUSDBalanceTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        try await MainActor.run {
+            let store = WalletStore(defaults: defaults)
+            let account = Self.deepSeekAccount(balanceInfos: [
+                BalanceInfo(currency: "USD", totalBalance: 1.07, grantedBalance: 0.07, toppedUpBalance: 1)
+            ])
+            store.accounts = [account]
+
+            XCTAssertEqual(account.primaryBalance?.currency, "USD")
+            XCTAssertEqual(store.currencyBalanceTotals, [CurrencyBalanceTotal(currency: "USD", amount: 1.07)])
+            XCTAssertTrue(account.formattedBalance().hasPrefix("$"))
+            XCTAssertTrue(store.currencyBalanceTotals[0].formattedAmount.hasPrefix("$"))
+        }
+    }
+
+    func testMixedCurrencyAccountsKeepAndSumEachNativeCurrencySeparately() async throws {
+        let suiteName = "QuotaNookMixedCurrencyBalanceTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        try await MainActor.run {
+            let store = WalletStore(defaults: defaults)
+            let accounts = [
+                Self.deepSeekAccount(balanceInfos: [
+                    BalanceInfo(currency: "CNY", totalBalance: 0, grantedBalance: 0, toppedUpBalance: 0),
+                    BalanceInfo(currency: "USD", totalBalance: 0.64, grantedBalance: 0, toppedUpBalance: 0.64)
+                ]),
+                Self.deepSeekAccount(balanceInfos: [
+                    BalanceInfo(currency: "CNY", totalBalance: 8.5, grantedBalance: 0, toppedUpBalance: 8.5),
+                    BalanceInfo(currency: "USD", totalBalance: 0.36, grantedBalance: 0, toppedUpBalance: 0.36)
+                ])
+            ]
+            store.accounts = accounts
+
+            let totals = Dictionary(uniqueKeysWithValues: store.currencyBalanceTotals.map { ($0.currency, $0.amount) })
+            XCTAssertEqual(totals.count, 2)
+            XCTAssertEqual(totals["CNY"] ?? .nan, 8.5, accuracy: 0.000_001)
+            XCTAssertEqual(totals["USD"] ?? .nan, 1.0, accuracy: 0.000_001)
+            XCTAssertEqual(accounts[0].balanceInfos.map(\.currency), ["CNY", "USD"], "The API's native currency entries must remain intact.")
+            XCTAssertEqual(accounts[0].primaryBalance?.currency, "USD", "A zero CNY entry must not hide the non-zero USD balance.")
+            XCTAssertTrue(store.currencyBalanceTotals.first(where: { $0.currency == "CNY" })?.formattedAmount.hasPrefix("¥") == true)
+            XCTAssertTrue(store.currencyBalanceTotals.first(where: { $0.currency == "USD" })?.formattedAmount.hasPrefix("$") == true)
+        }
+    }
+
+    private static func deepSeekAccount(balanceInfos: [BalanceInfo]) -> ProviderAccount {
+        ProviderAccount(
+            name: "DeepSeek",
+            baseURL: "https://api.deepseek.com",
+            keychainKey: "currency-fixture",
+            balanceInfos: balanceInfos,
+            monitoringEnabled: false
+        )
+    }
+}
+
 private final class RedirectingURLProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var requests: [URLRequest] = []
