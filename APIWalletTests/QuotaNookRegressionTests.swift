@@ -555,6 +555,26 @@ final class OpenRouterEffectiveBudgetRegressionTests: XCTestCase {
         XCTAssertEqual(metrics.preferredRemainingAmount, 3.25)
     }
 
+    func testWhitespaceOnlyScopeAloneIsTreatedAsMissing() {
+        let metrics = makeMetrics(limitRemaining: 8, effectiveBudgetScope: " \t\n ")
+
+        XCTAssertNil(metrics.normalizedEffectiveBudgetScope)
+        XCTAssertFalse(metrics.hasEffectiveBudget)
+        XCTAssertEqual(metrics.preferredRemainingAmount, 8)
+    }
+
+    func testWhitespaceOnlyScopeDoesNotEnableKeyFallbackWhenEffectiveBudgetExists() {
+        let metrics = makeMetrics(
+            limitRemaining: 8,
+            effectiveBudgetScope: " \t ",
+            effectiveBudgetLimit: 20
+        )
+
+        XCTAssertNil(metrics.normalizedEffectiveBudgetScope)
+        XCTAssertTrue(metrics.hasEffectiveBudget)
+        XCTAssertNil(metrics.preferredRemainingAmount)
+    }
+
     func testKeyRemainingIsUsedWhenNoEffectiveBudgetWasReturned() {
         let metrics = makeMetrics(limitRemaining: 8)
 

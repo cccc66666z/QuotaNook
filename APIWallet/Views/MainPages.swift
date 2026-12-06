@@ -560,7 +560,7 @@ private struct HomeAccountCard: View {
                             Text("当前认证主体 · 非余额")
                                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                         } else if account.isOpenRouterAccount {
-                            Text(account.openRouterMetrics?.effectiveBudgetScope == nil ? "Key 额度余量" : "生效预算余量")
+                            Text(account.openRouterMetrics?.hasEffectiveBudget == true ? "生效预算余量" : "Key 额度余量")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             Text(openRouterRemainingText)
                                 .font(.system(.title3, design: .rounded, weight: .semibold))
@@ -719,10 +719,7 @@ private struct HomeAccountCard: View {
 
     private var openRouterRemainingText: String {
         guard let metrics = account.openRouterMetrics else { return "未同步" }
-        if metrics.effectiveBudgetScope != nil {
-            return metrics.effectiveBudgetRemaining.map { money($0) } ?? "—"
-        }
-        guard let remaining = metrics.limitRemaining else { return "Key 未设上限" }
+        guard let remaining = metrics.preferredRemainingAmount else { return metrics.hasEffectiveBudget ? "—" : "Key 未设上限" }
         return money(remaining)
     }
 
@@ -1743,7 +1740,7 @@ private struct OpenRouterUsageSummary: View {
                     Text(resetPeriodText)
                         .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                     if hasEffectiveBudget {
-                        Text(metrics.effectiveBudgetScope.map { "官方范围：\($0)" } ?? "官方范围未返回")
+                        Text(metrics.normalizedEffectiveBudgetScope.map { "官方范围：\($0)" } ?? "官方范围未返回")
                             .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                             .multilineTextAlignment(.trailing)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1760,7 +1757,7 @@ private struct OpenRouterUsageSummary: View {
                 Label("免费模型请求：\(used) / \(limit) 次（UTC 今日）", systemImage: "sparkles")
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.accent)
             }
-            Text("额度优先显示 OpenRouter 官方返回的当前生效预算及范围；未提供时显示此 Key 的限额。这些是预算／限额，不是账户余额；用量仅为此 Key 的统计。数据更新时间：\(WalletDateFormat.localDateTime(metrics.fetchedAt))。")
+            Text("返回生效预算数据时，余量优先使用 OpenRouter 官方 effective_budget.remaining_usd；若该值缺失则显示“—”，不回退为此 Key 的余量。未返回生效预算数据时显示 Key 余量；空白或缺失范围按未提供处理。预算／限额不是账户余额；用量仅为此 Key 的统计。数据更新时间：\(WalletDateFormat.localDateTime(metrics.fetchedAt))。")
                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }

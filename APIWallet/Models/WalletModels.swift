@@ -114,8 +114,13 @@ struct OpenRouterMetrics: Codable, Equatable {
     var freeModelDailyLimit: Int?
     var fetchedAt: Date = Date()
 
+    var normalizedEffectiveBudgetScope: String? {
+        guard let scope = effectiveBudgetScope?.trimmingCharacters(in: .whitespacesAndNewlines), !scope.isEmpty else { return nil }
+        return scope
+    }
+
     var hasEffectiveBudget: Bool {
-        effectiveBudgetScope != nil || effectiveBudgetLimit != nil || effectiveBudgetRemaining != nil || effectiveBudgetResetInterval != nil
+        normalizedEffectiveBudgetScope != nil || effectiveBudgetLimit != nil || effectiveBudgetRemaining != nil || effectiveBudgetResetInterval != nil
     }
 
     var preferredRemainingAmount: Double? {

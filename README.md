@@ -19,7 +19,7 @@ QuotaNook keeps provider credentials on the device and presents provider-reporte
 | Provider | Live data shown | Scope and notes |
 | --- | --- | --- |
 | DeepSeek | Official balance fields | Currency balances are kept separate. |
-| OpenRouter | Key limits, usage, and effective-budget values | Effective-budget remaining is preferred when returned, and its scope is labelled when provided. Key-level limits and usage remain separate from account balance. Daily, weekly, and monthly usage uses UTC. |
+| OpenRouter | Key limits, usage, and effective-budget values | When effective-budget data is present, its remaining value is preferred; if `effective_budget.remaining_usd` is missing, the UI shows “—” and does not fall back to Key remaining. If no effective-budget data is returned, Key remaining is shown. Blank or absent scope is treated as not provided. Key-level limits and usage remain separate from account balance. Daily, weekly, and monthly usage uses UTC. |
 | SiliconFlow | Official account fields | The public response schema does not specify a currency or unit for these values. |
 | Together AI | Monthly USD usage | Organization-level Beta endpoint; availability depends on the organization. This is not per-key usage. |
 | Fireworks AI | Daily costs | SELF scope for the authenticated principal, grouped by UTC day; not an account balance. |
