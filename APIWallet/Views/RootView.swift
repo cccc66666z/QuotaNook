@@ -12,13 +12,13 @@ struct RootView: View {
             WalletColors.background.ignoresSafeArea()
             TabView(selection: $store.selectedTab) {
                 HomeView()
-                    .tabItem { Label(AppTab.home.rawValue, systemImage: AppTab.home.symbol) }
+                    .tabItem { Label(AppLocalization.string(AppTab.home.titleKey), systemImage: AppTab.home.symbol) }
                     .tag(AppTab.home)
                 AccountsView()
-                    .tabItem { Label(AppTab.accounts.rawValue, systemImage: AppTab.accounts.symbol) }
+                    .tabItem { Label(AppLocalization.string(AppTab.accounts.titleKey), systemImage: AppTab.accounts.symbol) }
                     .tag(AppTab.accounts)
                 SettingsView()
-                    .tabItem { Label(AppTab.settings.rawValue, systemImage: AppTab.settings.symbol) }
+                    .tabItem { Label(AppLocalization.string(AppTab.settings.titleKey), systemImage: AppTab.settings.symbol) }
                     .tag(AppTab.settings)
             }
             .tint(WalletColors.accent)
@@ -45,9 +45,9 @@ enum WalletThemeMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .system: return "跟随系统"
-        case .forest: return "深色 · 森林"
-        case .midnight: return "深色 · 午夜蓝"
+        case .system: return AppLocalization.string("System")
+        case .forest: return AppLocalization.string("Dark · Forest")
+        case .midnight: return AppLocalization.string("Dark · Midnight Blue")
         }
     }
 }
@@ -235,16 +235,17 @@ struct WalletCard<Content: View>: View {
 struct SectionHeading: View {
     let title: String
     var trailing: String? = nil
+    var trailingIsLocalized: Bool = true
 
     var body: some View {
         HStack {
             HStack(spacing: 9) {
                 Circle().fill(WalletColors.accent).frame(width: 7, height: 7)
-                Text(title).font(.system(size: 18, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
+                Text(AppLocalization.string(title)).font(.system(size: 18, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
             }
             Spacer()
             if let trailing {
-                Text(trailing).font(.system(size: 13, weight: .medium)).foregroundStyle(WalletColors.accent)
+                Text(trailingIsLocalized ? AppLocalization.string(trailing) : trailing).font(.system(size: 13, weight: .medium)).foregroundStyle(WalletColors.accent)
             }
         }
     }

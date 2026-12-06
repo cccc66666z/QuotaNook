@@ -9,8 +9,8 @@ enum KeychainStore {
 
         var errorDescription: String? {
             switch self {
-            case .unexpectedStatus(let status): return "Keychain 操作失败（\(status)）"
-            case .invalidData: return "Keychain 返回了无法读取的数据"
+            case .unexpectedStatus(let status): return AppLocalization.format("Keychain operation failed (%@)", String(status))
+            case .invalidData: return AppLocalization.string("Keychain returned unreadable data")
             }
         }
     }

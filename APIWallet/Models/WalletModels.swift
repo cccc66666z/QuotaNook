@@ -1,11 +1,19 @@
 import Foundation
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case home = "总览"
-    case accounts = "账户"
-    case settings = "设置"
+    case home
+    case accounts
+    case settings
 
     var id: String { rawValue }
+
+    var titleKey: String {
+        switch self {
+        case .home: return "Overview"
+        case .accounts: return "Accounts"
+        case .settings: return "Settings"
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -16,29 +24,63 @@ enum AppTab: String, CaseIterable, Identifiable {
     }
 }
 
+enum AppLocalization {
+    static func string(_ key: String) -> String {
+        NSLocalizedString(key, tableName: "Localizable", bundle: .main, value: key, comment: "")
+    }
+
+    static func string(_ key: String, language: String) -> String {
+        guard let url = Bundle.main.url(forResource: language, withExtension: "lproj"),
+              let bundle = Bundle(url: url) else { return key }
+        return bundle.localizedString(forKey: key, value: key, table: "Localizable")
+    }
+
+    static func format(_ key: String, _ arguments: CVarArg...) -> String {
+        String(
+            format: string(key),
+            locale: Locale.autoupdatingCurrent,
+            arguments: arguments
+        )
+    }
+
+    static func format(_ key: String, language: String, arguments: [CVarArg]) -> String {
+        String(
+            format: string(key, language: language),
+            locale: Locale(identifier: language),
+            arguments: arguments
+        )
+    }
+}
+
 enum WalletDateFormat {
-    private static let chineseLocale = Locale(identifier: "zh_CN")
-
-    static func localDateTime(_ date: Date) -> String {
-        date.formatted(.dateTime.year().month().day().hour().minute().locale(chineseLocale))
-    }
-
-    static func utcDay(_ date: Date) -> String {
+    static func localDateTime(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
         let formatter = DateFormatter()
-        formatter.locale = chineseLocale
+        formatter.locale = locale
         formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyy年MM月dd日 'UTC'"
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
         return formatter.string(from: date)
     }
 
-    static func utcDateTime(_ date: Date) -> String {
+    static func utcDay(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
         let formatter = DateFormatter()
-        formatter.locale = chineseLocale
+        formatter.locale = locale
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyy年MM月dd日 HH:mm 'UTC'"
-        return formatter.string(from: date)
+        formatter.dateStyle = .long
+        formatter.timeStyle = .none
+        return "\(formatter.string(from: date)) UTC"
+    }
+
+    static func utcDateTime(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateStyle = .long
+        formatter.timeStyle = .short
+        return "\(formatter.string(from: date)) UTC"
     }
 }
 
@@ -354,7 +396,7 @@ struct ProviderAccount: Identifiable, Codable {
 
     func formattedBalance(for currency: String? = nil) -> String {
         let info = currency.flatMap { balanceInfo(for: $0) } ?? primaryBalance
-        return info?.formattedTotal ?? "未同步"
+        return info?.formattedTotal ?? AppLocalization.string("Not synced")
     }
 
     mutating func appendUsageTrendSnapshots(_ snapshots: [UsageTrendSnapshot], limitPerMetric: Int = 500) {

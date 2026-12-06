@@ -194,11 +194,11 @@ final class WalletStore: ObservableObject {
 
     /// 只访问已接入服务商的固定官方只读接口；其他服务商及自定义端点只保存密钥。
     func refreshBalances() async -> String {
-        guard !isRefreshing else { return "余额刷新正在进行中。" }
+        guard !isRefreshing else { return AppLocalization.string("Balance refresh is already in progress.") }
         let targets = accounts.filter {
             $0.monitoringEnabled && ($0.isDeepSeekAccount || $0.isOpenRouterAccount || $0.isSiliconFlowAccount || $0.isTogetherAIAccount || $0.isFireworksAccount)
         }
-        guard !targets.isEmpty else { return "没有已启用实时查询的账户。" }
+        guard !targets.isEmpty else { return AppLocalization.string("No accounts have live queries enabled.") }
 
         isRefreshing = true
         defer { isRefreshing = false }
@@ -217,13 +217,13 @@ final class WalletStore: ObservableObject {
             let apiKey: String
             do {
                 guard let savedKey = try KeychainStore.read(for: target.keychainKey, using: keychainOperations), !savedKey.isEmpty else {
-                    markSyncError("尚未保存 API Key。", for: target)
+                    markSyncError(AppLocalization.string("No API Key has been saved."), for: target)
                     failed += 1
                     continue
                 }
                 apiKey = savedKey
             } catch {
-                markSyncError("无法从 Keychain 读取 API Key。", for: target)
+                markSyncError(AppLocalization.string("Unable to read the API Key from Keychain."), for: target)
                 failed += 1
                 continue
             }
@@ -235,7 +235,7 @@ final class WalletStore: ObservableObject {
                         session: deepSeekRequestSession
                     )
                     guard !response.balanceInfos.isEmpty else {
-                        markSyncError("余额接口没有返回可用币种。", for: target, apiKey: apiKey)
+                        markSyncError(AppLocalization.string("The balance endpoint returned no usable currencies."), for: target, apiKey: apiKey)
                         failed += 1
                         continue
                     }
@@ -284,7 +284,7 @@ final class WalletStore: ObservableObject {
                     succeeded += 1
                 } else if target.isSiliconFlowAccount {
                     guard let apiHost = target.siliconFlowAPIHost else {
-                        markSyncError("SiliconFlow 查询只支持官方 api.siliconflow.com 或 api.siliconflow.cn 主机。", for: target)
+                        markSyncError(AppLocalization.string("SiliconFlow queries support only the official api.siliconflow.com or api.siliconflow.cn hosts."), for: target)
                         failed += 1
                         continue
                     }
@@ -297,7 +297,7 @@ final class WalletStore: ObservableObject {
                     succeeded += 1
                 } else if target.isTogetherAIAccount {
                     guard URL(string: target.baseURL)?.host?.lowercased() == "api.together.ai" else {
-                        markSyncError("Together 用量查询只支持官方 api.together.ai 主机。", for: target)
+                        markSyncError(AppLocalization.string("Together usage queries support only the official api.together.ai host."), for: target)
                         failed += 1
                         continue
                     }
@@ -320,12 +320,12 @@ final class WalletStore: ObservableObject {
                     succeeded += 1
                 } else if target.isFireworksAccount {
                     guard URL(string: target.baseURL)?.host?.lowercased() == "api.fireworks.ai" else {
-                        markSyncError("Fireworks 用量查询只支持官方 api.fireworks.ai 主机。", for: target)
+                        markSyncError(AppLocalization.string("Fireworks usage queries support only the official api.fireworks.ai host."), for: target)
                         failed += 1
                         continue
                     }
                     guard let accountID = target.fireworksAccountID?.trimmingCharacters(in: .whitespacesAndNewlines), !accountID.isEmpty else {
-                        markSyncError("请填写 Fireworks Account ID；它不是 API Key。", for: target)
+                        markSyncError(AppLocalization.string("Enter the Fireworks Account ID; it is not an API Key."), for: target)
                         failed += 1
                         continue
                     }
@@ -344,10 +344,10 @@ final class WalletStore: ObservableObject {
             }
         }
 
-        var parts = ["已刷新 \(succeeded) 个实时账户"]
-        if failed > 0 { parts.append("\(failed) 个失败或缺少密钥") }
-        if notified > 0 { parts.append("已发送 \(notified) 条低余额提醒") }
-        return parts.joined(separator: "；") + "。"
+        var parts = [AppLocalization.format("Live accounts refreshed: %@", String(succeeded))]
+        if failed > 0 { parts.append(AppLocalization.format("Failed or missing keys: %@", String(failed))) }
+        if notified > 0 { parts.append(AppLocalization.format("Low-balance alerts sent: %@", String(notified))) }
+        return parts.joined(separator: AppLocalization.string("Refresh summary separator")) + AppLocalization.string("Refresh summary period")
     }
 
     private func markSyncError(_ message: String, for target: ProviderAccount, apiKey: String? = nil) {
@@ -774,13 +774,13 @@ private enum FireworksUsageCostsError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unauthorized: return "Fireworks 拒绝了该 API Key（401）。请检查密钥是否有效。"
-        case .forbidden: return "Fireworks 不允许此 API Key 读取当前认证主体的 SELF 成本（403）。"
-        case .accountNotFound: return "Fireworks Account ID 无法识别（404）；请检查账户 ID。"
-        case .rateLimited: return "Fireworks 暂时限制了查询频率（429），请稍后再试。"
-        case .httpStatus(let status): return "Fireworks SELF 成本查询失败（HTTP \(status)）。"
-        case .incompleteReport: return "Fireworks 返回的分页不完整；为避免显示部分费用，本次未更新。"
-        case .invalidResponse: return "Fireworks 返回的数据格式无法识别。"
+        case .unauthorized: return AppLocalization.string("Fireworks rejected this API Key (401). Check that the key is valid.")
+        case .forbidden: return AppLocalization.string("Fireworks does not allow this API Key to read SELF costs for the current authenticated principal (403).")
+        case .accountNotFound: return AppLocalization.string("Fireworks could not recognize the Account ID (404); check the account ID.")
+        case .rateLimited: return AppLocalization.string("Fireworks has temporarily rate-limited requests (429); try again later.")
+        case .httpStatus(let status): return AppLocalization.format("The Fireworks SELF cost query failed (HTTP %@).", String(status))
+        case .incompleteReport: return AppLocalization.string("Fireworks returned incomplete paginated results; nothing was updated to avoid showing partial costs.")
+        case .invalidResponse: return AppLocalization.string("The data format returned by Fireworks could not be recognized.")
         }
     }
 }
@@ -841,13 +841,13 @@ private enum TogetherBillingUsageError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unauthorized: return "Together 拒绝了该 API Key（401）。请检查密钥是否有效。"
-        case .forbidden: return "Together 不允许此 API Key 读取组织级用量（403）。"
-        case .notEnabled: return "Together 组织级账单用量 Beta 尚未对此组织启用（404）。"
-        case .rateLimited: return "Together 暂时限制了查询频率（429），请稍后再试。"
-        case .httpStatus(let status): return "Together 组织级用量查询失败（HTTP \(status)）。"
-        case .incompleteReport: return "Together 返回了分页中的部分报告；为避免显示不完整汇总，本次未更新。"
-        case .invalidResponse: return "Together Beta 接口返回的数据格式或计费周期无法识别。"
+        case .unauthorized: return AppLocalization.string("Together rejected this API Key (401). Check that the key is valid.")
+        case .forbidden: return AppLocalization.string("Together does not allow this API Key to read organization-level usage (403).")
+        case .notEnabled: return AppLocalization.string("Together organization-level billing usage Beta is not enabled for this organization (404).")
+        case .rateLimited: return AppLocalization.string("Together has temporarily rate-limited requests (429); try again later.")
+        case .httpStatus(let status): return AppLocalization.format("The Together organization-level usage query failed (HTTP %@).", String(status))
+        case .incompleteReport: return AppLocalization.string("Together returned only part of the paginated report; nothing was updated to avoid showing an incomplete total.")
+        case .invalidResponse: return AppLocalization.string("The data format or billing period returned by the Together Beta endpoint could not be recognized.")
         }
     }
 }
@@ -894,11 +894,11 @@ private enum SiliconFlowUserInfoError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unauthorized: return "SiliconFlow 拒绝了该 API Key（401）。请检查密钥是否有效。"
-        case .forbidden: return "SiliconFlow 不允许该 API Key 查询用户信息（403）。"
-        case .rateLimited: return "SiliconFlow 暂时限制了查询频率（429），请稍后再试。"
-        case .httpStatus(let status): return "SiliconFlow 用户信息查询失败（HTTP \(status)）。"
-        case .invalidResponse: return "SiliconFlow 返回的数据格式无法识别。"
+        case .unauthorized: return AppLocalization.string("SiliconFlow rejected this API Key (401). Check that the key is valid.")
+        case .forbidden: return AppLocalization.string("SiliconFlow does not allow this API Key to query user information (403).")
+        case .rateLimited: return AppLocalization.string("SiliconFlow has temporarily rate-limited requests (429); try again later.")
+        case .httpStatus(let status): return AppLocalization.format("The SiliconFlow user information query failed (HTTP %@).", String(status))
+        case .invalidResponse: return AppLocalization.string("The data format returned by SiliconFlow could not be recognized.")
         }
     }
 }
@@ -958,11 +958,11 @@ private enum OpenRouterKeyError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unauthorized: return "OpenRouter 拒绝了该 API Key（401）。请检查密钥是否有效。"
-        case .forbidden: return "OpenRouter 不允许该 API Key 查询 Key 用量（403）。"
-        case .rateLimited: return "OpenRouter 暂时限制了查询频率（429），请稍后再试。"
-        case .httpStatus(let status): return "OpenRouter Key 用量查询失败（HTTP \(status)）。"
-        case .invalidResponse: return "OpenRouter 返回的数据格式无法识别。"
+        case .unauthorized: return AppLocalization.string("OpenRouter rejected this API Key (401). Check that the key is valid.")
+        case .forbidden: return AppLocalization.string("OpenRouter does not allow this API Key to query Key usage (403).")
+        case .rateLimited: return AppLocalization.string("OpenRouter has temporarily rate-limited requests (429); try again later.")
+        case .httpStatus(let status): return AppLocalization.format("The OpenRouter Key usage query failed (HTTP %@).", String(status))
+        case .invalidResponse: return AppLocalization.string("The data format returned by OpenRouter could not be recognized.")
         }
     }
 }
@@ -1017,10 +1017,10 @@ private enum DeepSeekBalanceError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unauthorized: return "DeepSeek 拒绝了该 API Key（401）。请检查密钥是否有效。"
-        case .forbidden: return "DeepSeek 不允许该 API Key 查询余额（403）。"
-        case .httpStatus(let status): return "DeepSeek 余额查询失败（HTTP \(status)）。"
-        case .invalidResponse: return "DeepSeek 返回的数据格式无法识别。"
+        case .unauthorized: return AppLocalization.string("DeepSeek rejected this API Key (401). Check that the key is valid.")
+        case .forbidden: return AppLocalization.string("DeepSeek does not allow this API Key to query the balance (403).")
+        case .httpStatus(let status): return AppLocalization.format("The DeepSeek balance query failed (HTTP %@).", String(status))
+        case .invalidResponse: return AppLocalization.string("The data format returned by DeepSeek could not be recognized.")
         }
     }
 }
@@ -1036,8 +1036,13 @@ enum LocalBalanceNotifications {
 
     static func sendLowBalance(accountName: String, balance: Double, threshold: Double) async {
         let content = UNMutableNotificationContent()
-        content.title = "API 余额偏低"
-        content.body = "\(accountName) 的 CNY 余额约为 ¥\(String(format: "%.2f", balance))，低于提醒阈值 ¥\(String(format: "%.2f", threshold))。"
+        content.title = AppLocalization.string("Low API Balance")
+        content.body = AppLocalization.format(
+            "CNY balance for %@ is approximately ¥%@, below the alert threshold of ¥%@.",
+            accountName,
+            balance.formatted(.number.precision(.fractionLength(2))),
+            threshold.formatted(.number.precision(.fractionLength(2)))
+        )
         content.sound = .default
         let request = UNNotificationRequest(identifier: "apiwallet.lowbalance.\(UUID().uuidString)", content: content, trigger: nil)
         await withCheckedContinuation { continuation in
@@ -1238,7 +1243,11 @@ enum ModelCatalogService {
         )
         let priceText: String?
         if providerID == "openrouter", let promptPrice, let completionPrice {
-            priceText = "输入 \(promptPrice.formatted(.number.precision(.fractionLength(0...10)))) · 输出 \(completionPrice.formatted(.number.precision(.fractionLength(0...10)))) USD/token"
+            priceText = AppLocalization.format(
+                "Input %@ · Output %@ USD/token",
+                promptPrice.formatted(.number.precision(.fractionLength(0...10))),
+                completionPrice.formatted(.number.precision(.fractionLength(0...10)))
+            )
         } else {
             priceText = nil
         }
@@ -1287,14 +1296,14 @@ private enum ModelCatalogError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .missingAPIKey(let provider): return "请先添加并保存 \(provider) API Key，再手动刷新官方模型目录。"
-        case .unauthorized(let provider): return "\(provider) 官方模型目录拒绝此 Key（401/403）；请检查 Key 或 API 权限。"
-        case .rateLimited(let provider): return "\(provider) 官方模型目录暂时限流（429），请稍后再试。"
-        case .httpStatus(let provider, let code): return "\(provider) 官方模型目录请求失败（HTTP \(code)）。"
-        case .network: return "网络连接失败；没有将密钥发送到自定义主机。"
-        case .invalidResponse: return "官方模型目录返回的数据格式无法识别；未覆盖上次成功结果。"
-        case .invalidConfiguration: return "该厂商的官方目录地址配置无效；为保护密钥，本次没有发起请求。"
-        case .incompleteResults: return "官方模型目录分页未完整返回；为避免显示部分清单，本次未更新。"
+        case .missingAPIKey(let provider): return AppLocalization.format("Add and save the %@ API Key before manually refreshing the official model catalog.", provider)
+        case .unauthorized(let provider): return AppLocalization.format("The official %@ model catalog rejected this Key (401/403); check the Key or API permissions.", provider)
+        case .rateLimited(let provider): return AppLocalization.format("The official %@ model catalog is temporarily rate-limited (429); try again later.", provider)
+        case .httpStatus(let provider, let code): return AppLocalization.format("The official %@ model catalog request failed (HTTP %@).", provider, String(code))
+        case .network: return AppLocalization.string("The network connection failed; the key was not sent to a custom host.")
+        case .invalidResponse: return AppLocalization.string("The official model catalog returned an unrecognized data format; the last successful result was preserved.")
+        case .invalidConfiguration: return AppLocalization.string("This provider's official catalog URL configuration is invalid; no request was made to protect the key.")
+        case .incompleteResults: return AppLocalization.string("The official model catalog pagination was incomplete; nothing was updated to avoid showing a partial list.")
         }
     }
 }

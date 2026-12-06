@@ -15,7 +15,7 @@ struct HomeView: View {
                 balanceSummary
                 overviewStats
                 accountEntry
-                Text("仅读取已启用账户的官方数据；余额与用量分开展示。")
+                Text("Only official data from enabled accounts is read; balances and usage are shown separately.")
                     .font(.footnote)
                     .foregroundStyle(WalletColors.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -27,20 +27,20 @@ struct HomeView: View {
             .padding(.bottom, 56)
         }
         .alert("QuotaNook", isPresented: $isShowingAlert) {
-            Button("好", role: .cancel) { alertMessage = nil }
+            Button("OK", role: .cancel) { alertMessage = nil }
         } message: { Text(alertMessage ?? "") }
     }
 
     private var overviewStats: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeading(title: "账户概览", trailing: "\(store.accounts.count) 个")
+            SectionHeading(title: "Account Overview", trailing: AppLocalization.format("Accounts: %@", String(store.accounts.count)))
             WalletCard {
                 HStack(spacing: 0) {
-                    summaryMetric(title: "账户", value: "\(store.accounts.count)", symbol: "key.horizontal")
+                    summaryMetric(title: "Accounts", value: "\(store.accounts.count)", symbol: "key.horizontal")
                     Divider().overlay(WalletColors.stroke).frame(height: 38).padding(.horizontal, 12)
-                    summaryMetric(title: "启用读取", value: "\(store.accounts.filter(\.monitoringEnabled).count)", symbol: "arrow.triangle.2.circlepath")
+                    summaryMetric(title: "Reading enabled", value: "\(store.accounts.filter(\.monitoringEnabled).count)", symbol: "arrow.triangle.2.circlepath")
                     Divider().overlay(WalletColors.stroke).frame(height: 38).padding(.horizontal, 12)
-                    summaryMetric(title: "已同步", value: "\(store.accounts.filter { $0.lastUpdated != nil }.count)", symbol: "checkmark.circle")
+                    summaryMetric(title: "Synced", value: "\(store.accounts.filter { $0.lastUpdated != nil }.count)", symbol: "checkmark.circle")
                 }
             }
         }
@@ -50,7 +50,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(WalletColors.accent)
             Text(value).font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
-            Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(WalletColors.muted).lineLimit(1)
+            Text(AppLocalization.string(title)).font(.system(size: 10, weight: .medium)).foregroundStyle(WalletColors.muted).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -64,9 +64,9 @@ struct HomeView: View {
                     .frame(width: 38, height: 38)
                     .background(WalletColors.panelLight, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(store.accounts.isEmpty ? "添加第一个 API 账户" : "管理 API 账户")
+                    Text(AppLocalization.string(store.accounts.isEmpty ? "Add your first API account" : "Manage API accounts"))
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                    Text(store.accounts.isEmpty ? "在账户页保存 Key 并选择服务商" : "查看账户状态、Key 与单账户用量")
+                    Text(AppLocalization.string(store.accounts.isEmpty ? "Save a key and choose a provider on the Accounts page" : "View account status, key, and per-account usage"))
                         .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                 }
                 Spacer(minLength: 4)
@@ -86,7 +86,7 @@ struct HomeView: View {
                 .background(WalletColors.accent, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text("QuotaNook").font(.system(size: 21, weight: .bold)).foregroundStyle(WalletColors.primaryText)
-                Text("账户与用量概览").font(.system(size: 9, weight: .medium)).foregroundStyle(WalletColors.muted)
+                Text("Accounts and Usage Overview").font(.system(size: 9, weight: .medium)).foregroundStyle(WalletColors.muted)
             }
             Spacer()
             Button {
@@ -98,7 +98,7 @@ struct HomeView: View {
                     } else {
                         Image(systemName: "arrow.clockwise")
                     }
-                    Text(store.isRefreshing ? "刷新中" : "刷新")
+                    Text(AppLocalization.string(store.isRefreshing ? "Refreshing" : "Refresh"))
                         .font(.system(size: 12, weight: .semibold))
                 }
                 .foregroundStyle(WalletColors.accent)
@@ -108,8 +108,8 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
             .disabled(store.isRefreshing)
-            .accessibilityLabel("手动刷新官方数据")
-            .accessibilityHint("查询已启用账户的余额、Key 用量、账户字段、Fireworks SELF 费用或 Together 组织级月用量")
+            .accessibilityLabel("Manually refresh official data")
+            .accessibilityHint("Check enabled accounts' balances, key usage, account fields, Fireworks SELF costs, or Together organization-level monthly usage")
         }
         .padding(.vertical, 6)
     }
@@ -124,16 +124,16 @@ struct HomeView: View {
     private var balanceSummary: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("官方账户余额").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText.opacity(0.82))
+                Text("Official account balances").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText.opacity(0.82))
                 Spacer()
-                Text("按币种分列").font(.system(size: 11, weight: .semibold)).foregroundStyle(WalletColors.primaryText.opacity(0.84))
+                Text("Separate by currency").font(.system(size: 11, weight: .semibold)).foregroundStyle(WalletColors.primaryText.opacity(0.84))
                     .padding(.horizontal, 12).padding(.vertical, 6).background(WalletColors.primaryText.opacity(0.10), in: Capsule())
             }
             if store.currencyBalanceTotals.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("暂无官方余额数据")
+                    Text("No official balance data yet")
                         .font(.system(size: 21, weight: .semibold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
-                    Text("未返回不代表余额为 0；Key 额度见账户卡片。")
+                    Text("Not returned does not mean the balance is 0; see the account card for key limits.")
                         .font(.footnote).foregroundStyle(WalletColors.primaryText.opacity(0.72))
                 }
                 .padding(.top, 13)
@@ -151,21 +151,21 @@ struct HomeView: View {
                 }
                 .padding(.top, 14)
             }
-            Text("仅汇总官方返回的余额，按原币种展示、不换算；Key 额度、组织用量和未知单位字段分开显示。")
+            Text("Only balances returned by the official API are totaled and shown in their original currencies without conversion; key limits, organization usage, and fields with unknown units are shown separately.")
                 .font(.footnote).foregroundStyle(WalletColors.primaryText.opacity(0.66))
                 .fixedSize(horizontal: false, vertical: true).lineSpacing(2).padding(.top, 8)
             Rectangle().fill(WalletColors.primaryText.opacity(0.12)).frame(height: 1).padding(.vertical, 16)
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("已更新账户").font(.system(size: 12)).foregroundStyle(WalletColors.primaryText.opacity(0.68))
+                    Text("Updated accounts").font(.system(size: 12)).foregroundStyle(WalletColors.primaryText.opacity(0.68))
                     Text("\(store.accounts.filter { $0.lastUpdated != nil }.count) / \(store.accounts.count)")
                         .font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
-                    Label(store.isRefreshing ? "读取中" : "手动读取", systemImage: store.isRefreshing ? "arrow.triangle.2.circlepath" : "checkmark.arrow.trianglehead.counterclockwise")
+                    Label(AppLocalization.string(store.isRefreshing ? "Reading" : "Read manually"), systemImage: store.isRefreshing ? "arrow.triangle.2.circlepath" : "checkmark.arrow.trianglehead.counterclockwise")
                         .font(.system(size: 11)).foregroundStyle(WalletColors.accent)
-                    Text("不读取账单消费").font(.system(size: 10)).foregroundStyle(WalletColors.primaryText.opacity(0.66))
+                    Text("Billing spend is not read").font(.system(size: 10)).foregroundStyle(WalletColors.primaryText.opacity(0.66))
                 }
             }
         }
@@ -210,7 +210,7 @@ struct AccountsView: View {
                     }
                     modelCatalogEntry
                     if !store.accounts.isEmpty {
-                        Text("账户余额、Key 额度、认证主体费用和组织级用量保持分开显示；官方未返回的币种或单位不会推算为 0。")
+                        Text("Account balances, key limits, authenticated-subject costs, and organization-level usage remain separate; currencies or units not returned officially are not assumed to be 0.")
                             .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                             .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 3)
                     }
@@ -236,45 +236,45 @@ struct AccountsView: View {
                 .presentationDragIndicator(.visible)
         }
         .confirmationDialog(
-            "账户管理",
+            "Account Management",
             isPresented: $isShowingDeleteConfirmation,
             titleVisibility: .visible
         ) {
-            Button("删除账户和 Key", role: .destructive) {
+            Button("Delete account and key", role: .destructive) {
                 if let account = accountPendingDelete {
                     do { try store.deleteAccount(account) }
                     catch {
-                        alertMessage = "密钥删除失败，账户仍保留。\(error.localizedDescription)"
+                        alertMessage = AppLocalization.format("Failed to delete the key; the account was retained. %@", error.localizedDescription)
                         isShowingAlert = true
                     }
                 }
                 accountPendingDelete = nil
             }
-            Button("取消", role: .cancel) { accountPendingDelete = nil }
+            Button("Cancel", role: .cancel) { accountPendingDelete = nil }
         } message: {
             Text(accountPendingDelete?.name ?? "")
         }
         .alert("QuotaNook", isPresented: $isShowingAlert) {
-            Button("好", role: .cancel) { alertMessage = nil }
+            Button("OK", role: .cancel) { alertMessage = nil }
         } message: { Text(alertMessage ?? "") }
     }
 
     private var pageHeader: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("账户").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
-                Text("管理 API Key，点账户查看数据与趋势").font(.system(size: 11)).foregroundStyle(WalletColors.muted)
+                Text("Accounts").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
+                Text("Manage API keys; tap an account to view data and trends").font(.system(size: 11)).foregroundStyle(WalletColors.muted)
             }
             Spacer()
             Button { showingAdd = true } label: {
-                Label("添加", systemImage: "plus")
+                Label("Add", systemImage: "plus")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(WalletColors.background)
                     .padding(.horizontal, 13).padding(.vertical, 10)
                     .background(WalletColors.accent, in: Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("添加 API 账户")
+            .accessibilityLabel("Add API account")
         }
         .padding(.vertical, 5)
     }
@@ -283,12 +283,12 @@ struct AccountsView: View {
         WalletCard {
             VStack(alignment: .leading, spacing: 12) {
                 Image(systemName: "key.horizontal").font(.system(size: 27)).foregroundStyle(WalletColors.accent)
-                Text("还没有 API 账户").font(.system(size: 17, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                Text("先添加一个服务商账户。API Key 只保存在本机 Keychain。")
+                Text("No API accounts yet").font(.system(size: 17, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
+                Text("Add a provider account first. API keys are stored only in the local Keychain.")
                     .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 Button { showingAdd = true } label: {
-                    Label("添加账户", systemImage: "plus")
+                    Label("Add account", systemImage: "plus")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(WalletColors.background)
                         .padding(.horizontal, 13).padding(.vertical, 10)
@@ -311,8 +311,8 @@ struct AccountsView: View {
                         .frame(width: 38, height: 38)
                         .background(WalletColors.panelLight, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("模型目录").font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                        Text("搜索 OpenRouter、DeepSeek、OpenAI、Anthropic 与 Google")
+                        Text("Model Directory").font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
+                        Text("Search OpenRouter, DeepSeek, OpenAI, Anthropic, and Google")
                             .font(.system(size: 10)).foregroundStyle(WalletColors.muted).lineLimit(2)
                     }
                     Spacer(minLength: 4)
@@ -326,7 +326,7 @@ struct AccountsView: View {
     private func copyKey(for account: ProviderAccount) {
         do {
             guard let key = try KeychainStore.read(for: account.keychainKey), !key.isEmpty else {
-                alertMessage = "这个账户还没有保存 API Key。添加账户时可在本机保存密钥。"
+                alertMessage = AppLocalization.string("This account has no saved API key. You can save a key locally when adding the account.")
                 isShowingAlert = true
                 return
             }
@@ -334,7 +334,7 @@ struct AccountsView: View {
                 [[UTType.utf8PlainText.identifier: key]],
                 options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)]
             )
-            alertMessage = "API Key 已复制到剪贴板。"
+            alertMessage = AppLocalization.string("API key copied to the clipboard.")
             isShowingAlert = true
         } catch {
             alertMessage = error.localizedDescription
@@ -347,7 +347,7 @@ struct AccountsView: View {
             [[UTType.utf8PlainText.identifier: account.baseURL]],
             options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)]
         )
-        alertMessage = "API Base URL 已复制到剪贴板。"
+        alertMessage = AppLocalization.string("API Base URL copied to the clipboard.")
         isShowingAlert = true
     }
 }
@@ -365,8 +365,8 @@ private struct AccountDetailView: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     Image(systemName: "person.crop.circle.badge.xmark").font(.system(size: 27)).foregroundStyle(WalletColors.muted)
-                    Text("账户已不存在").font(.system(size: 17, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                    Text("它可能已从账户列表中删除。返回后可选择其他账户。")
+                    Text("Account no longer exists").font(.system(size: 17, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
+                    Text("It may have been deleted from the account list. Go back to choose another account.")
                         .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -374,7 +374,7 @@ private struct AccountDetailView: View {
                 .background(WalletColors.background.ignoresSafeArea())
             }
         }
-        .navigationTitle(account?.name ?? "账户详情")
+        .navigationTitle(account?.name ?? AppLocalization.string("Account Details"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }
@@ -389,38 +389,38 @@ private struct AccountListCard: View {
     let onDelete: () -> Void
 
     private var metricTitle: String {
-        if account.isFireworksAccount { return "近 30 日 · SELF" }
-        if account.isOpenRouterAccount { return account.openRouterMetrics?.hasEffectiveBudget == true ? "生效预算余量" : "Key 额度余量" }
-        if account.isSiliconFlowAccount { return "totalBalance · 单位未知" }
-        if account.isTogetherAIAccount { return "本月组织用量" }
-        return "当前余额"
+        if account.isFireworksAccount { return "Past 30 days · SELF" }
+        if account.isOpenRouterAccount { return account.openRouterMetrics?.hasEffectiveBudget == true ? "Remaining effective budget" : "Remaining key limit" }
+        if account.isSiliconFlowAccount { return "totalBalance · Unit unknown" }
+        if account.isTogetherAIAccount { return "Organization usage this month" }
+        return "Current balance"
     }
 
     private var metricValue: String {
         if account.isFireworksAccount {
-            guard let metrics = account.fireworksUsageMetrics else { return "未同步" }
-            return metrics.dailyCosts.isEmpty ? "无费用记录" : metrics.formattedTotalsByCurrency
+            guard let metrics = account.fireworksUsageMetrics else { return "Not synced" }
+            return metrics.dailyCosts.isEmpty ? "No cost records" : metrics.formattedTotalsByCurrency
         }
         if account.isOpenRouterAccount {
-            guard let metrics = account.openRouterMetrics else { return "未同步" }
-            return metrics.preferredRemainingAmount.map { money($0) } ?? (metrics.hasEffectiveBudget ? "—" : "未设上限")
+            guard let metrics = account.openRouterMetrics else { return "Not synced" }
+            return metrics.preferredRemainingAmount.map { money($0) } ?? (metrics.hasEffectiveBudget ? "—" : "No limit set")
         }
         if account.isSiliconFlowAccount {
-            guard let value = account.siliconFlowMetrics?.totalBalance else { return "未同步" }
+            guard let value = account.siliconFlowMetrics?.totalBalance else { return "Not synced" }
             return value.formatted(.number.precision(.fractionLength(0...6)))
         }
         if account.isTogetherAIAccount {
-            guard let value = account.togetherUsageMetrics?.totalCostUSD else { return "未同步" }
+            guard let value = account.togetherUsageMetrics?.totalCostUSD else { return "Not synced" }
             return money(value)
         }
         return account.formattedBalance()
     }
 
     private var statusText: String {
-        if !hasKey { return "无 Key" }
-        if !account.monitoringEnabled { return "仅保存" }
-        if account.lastSyncError != nil { return "读取失败" }
-        return account.lastUpdated == nil ? "待刷新" : "已同步"
+        if !hasKey { return "No key" }
+        if !account.monitoringEnabled { return "Stored only" }
+        if account.lastSyncError != nil { return "Read failed" }
+        return account.lastUpdated == nil ? "Awaiting refresh" : "Synced"
     }
 
     private var statusColor: Color {
@@ -444,16 +444,16 @@ private struct AccountListCard: View {
                             Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.muted)
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(metricTitle).font(.system(size: 10, weight: .medium)).foregroundStyle(WalletColors.muted)
+                            Text(AppLocalization.string(metricTitle)).font(.system(size: 10, weight: .medium)).foregroundStyle(WalletColors.muted)
                             Spacer(minLength: 4)
-                            Text(metricValue).font(.system(size: 15, weight: .semibold, design: .rounded))
+                            Text(AppLocalization.string(metricValue)).font(.system(size: 15, weight: .semibold, design: .rounded))
                                 .foregroundStyle(WalletColors.primaryText).lineLimit(1).minimumScaleFactor(0.72)
                         }
                         HStack(spacing: 6) {
                             Circle().fill(statusColor).frame(width: 6, height: 6)
-                            Text(statusText).font(.system(size: 10, weight: .medium)).foregroundStyle(statusColor)
+                            Text(AppLocalization.string(statusText)).font(.system(size: 10, weight: .medium)).foregroundStyle(statusColor)
                             Spacer()
-                            Text(account.lastUpdated.map(WalletDateFormat.localDateTime) ?? "尚未同步")
+                            Text(AppLocalization.string(account.lastUpdated.map(WalletDateFormat.localDateTime) ?? "Not yet synced"))
                                 .font(.system(size: 9)).foregroundStyle(WalletColors.muted).lineLimit(1)
                         }
                     }
@@ -461,17 +461,17 @@ private struct AccountListCard: View {
                 }
                 .buttonStyle(.plain)
                 Menu {
-                    Button(action: onCopy) { Label("复制 API Key", systemImage: "doc.on.doc") }
-                    Button(action: onCopyBaseURL) { Label("复制 API Base URL", systemImage: "doc.on.doc") }
-                    Button(action: onEdit) { Label("编辑账户", systemImage: "pencil") }
-                    Button(role: .destructive, action: onDelete) { Label("删除账户和 Key", systemImage: "trash") }
+                    Button(action: onCopy) { Label("Copy API key", systemImage: "doc.on.doc") }
+                    Button(action: onCopyBaseURL) { Label("Copy API Base URL", systemImage: "doc.on.doc") }
+                    Button(action: onEdit) { Label("Edit account", systemImage: "pencil") }
+                    Button(role: .destructive, action: onDelete) { Label("Delete account and key", systemImage: "trash") }
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.muted)
                         .frame(width: 32, height: 32)
                         .background(WalletColors.panelLight, in: Circle())
                 }
-                .accessibilityLabel("管理账户")
+                .accessibilityLabel("Manage account")
             }
         }
     }
@@ -524,13 +524,13 @@ private struct HomeAccountCard: View {
                                     .background(WalletColors.panelLight, in: Circle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("复制 API Key")
+                            .accessibilityLabel("Copy API key")
                             Menu {
                                 Button(action: onEdit) {
-                                    Label("编辑账户", systemImage: "pencil")
+                                    Label("Edit account", systemImage: "pencil")
                                 }
                                 Button(role: .destructive, action: onDelete) {
-                                    Label("删除账户和 Key", systemImage: "trash")
+                                    Label("Delete account and key", systemImage: "trash")
                                 }
                             } label: {
                                 Image(systemName: "ellipsis")
@@ -539,55 +539,61 @@ private struct HomeAccountCard: View {
                                     .padding(8)
                                     .background(WalletColors.panelLight, in: Circle())
                             }
-                            .accessibilityLabel("管理账户")
+                            .accessibilityLabel("Manage account")
                         }
                     }
                 }
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
                         if account.isFireworksAccount {
-                            Text("近 30 日费用总额 · SELF")
+                            Text("Total costs for the past 30 days · SELF")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
-                            Text(account.fireworksUsageMetrics.map { $0.dailyCosts.isEmpty ? "无费用记录" : $0.formattedTotalsByCurrency } ?? "未同步")
+                            Text(AppLocalization.string(account.fireworksUsageMetrics.map { $0.dailyCosts.isEmpty ? "No cost records" : $0.formattedTotalsByCurrency } ?? "Not synced"))
                                 .font(.system(.title3, design: .rounded, weight: .semibold))
                                 .foregroundStyle(account.fireworksUsageMetrics == nil ? WalletColors.muted : WalletColors.primaryText)
                                 .lineLimit(1).minimumScaleFactor(0.72)
-                            Text("当前认证主体 · 非余额")
+                            Text("Current authenticated subject · not a balance")
                                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                         } else if account.isOpenRouterAccount {
-                            Text(account.openRouterMetrics?.hasEffectiveBudget == true ? "生效预算余量" : "Key 额度余量")
+                            Text(AppLocalization.string(account.openRouterMetrics?.hasEffectiveBudget == true ? "Remaining effective budget" : "Remaining key limit"))
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
-                            Text(openRouterRemainingText)
+                            Text(AppLocalization.string(openRouterRemainingText))
                                 .font(.system(.title3, design: .rounded, weight: .semibold))
                                 .foregroundStyle(account.openRouterMetrics == nil ? WalletColors.muted : WalletColors.primaryText)
                                 .lineLimit(1).minimumScaleFactor(0.78)
-                            Text("本月用量  \(money(account.openRouterMetrics?.usageMonthly))")
+                            Text(AppLocalization.format("Usage this month: %@", money(account.openRouterMetrics?.usageMonthly)))
                                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                         } else if account.isSiliconFlowAccount {
-                            Text("totalBalance · 单位未注明")
+                            Text("totalBalance · Unit not specified")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
-                            Text(account.siliconFlowMetrics == nil ? "未同步" : rawMetric(account.siliconFlowMetrics?.totalBalance))
+                            Text(AppLocalization.string(account.siliconFlowMetrics == nil ? "Not synced" : rawMetric(account.siliconFlowMetrics?.totalBalance)))
                                 .font(.system(.title3, design: .rounded, weight: .semibold))
                                 .foregroundStyle(account.siliconFlowMetrics == nil ? WalletColors.muted : WalletColors.primaryText)
                                 .lineLimit(1).minimumScaleFactor(0.78)
-                            Text("SiliconFlow 官方原始字段")
+                            Text("Official raw SiliconFlow fields")
                                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                         } else if account.isTogetherAIAccount {
-                            Text("组织当月用量 · USD")
+                            Text("Organization usage this month · USD")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
-                            Text(account.togetherUsageMetrics.map { money($0.totalCostUSD) } ?? "未同步")
+                            Text(AppLocalization.string(account.togetherUsageMetrics.map { money($0.totalCostUSD) } ?? "Not synced"))
                                 .font(.system(.title3, design: .rounded, weight: .semibold))
                                 .foregroundStyle(account.togetherUsageMetrics == nil ? WalletColors.muted : WalletColors.primaryText)
                                 .lineLimit(1).minimumScaleFactor(0.78)
-                            Text("组织级 · 非单 Key 用量 · Beta")
+                            Text("Organization-level · not per-key usage · Beta")
                                 .font(.system(size: 10)).foregroundStyle(WalletColors.warning)
                         } else {
-                            Text("当前余额").font(.system(size: 11)).foregroundStyle(WalletColors.muted)
+                            Text("Current balance").font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             Text(account.formattedBalance())
                                 .font(.system(.title3, weight: .semibold)).foregroundStyle(account.primaryBalance == nil ? WalletColors.muted : WalletColors.primaryText)
                                 .lineLimit(1).minimumScaleFactor(0.78)
                             if let primary = account.primaryBalance {
-                                Text("赠额 \(primary.symbol)\(String(format: "%.2f", primary.grantedBalance)) · 充值 \(primary.symbol)\(String(format: "%.2f", primary.toppedUpBalance))")
+                                Text(AppLocalization.format(
+                                    "Granted %@%@ · Topped up %@%@",
+                                    primary.symbol,
+                                    primary.grantedBalance.formatted(.number.precision(.fractionLength(2))),
+                                    primary.symbol,
+                                    primary.toppedUpBalance.formatted(.number.precision(.fractionLength(2)))
+                                ))
                                     .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                             }
                             if account.isDeepSeekAccount, account.balanceInfos.count > 1 {
@@ -600,25 +606,25 @@ private struct HomeAccountCard: View {
                     if account.isFireworksAccount {
                         VStack(alignment: .trailing, spacing: 3) {
                             Text("SELF").font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
-                            Text("按 UTC 日").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
+                            Text("By UTC day").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                         }
                         .frame(width: 72, height: 30)
                     } else if account.isOpenRouterAccount {
                         VStack(alignment: .trailing, spacing: 3) {
                             Text("UTC").font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
-                            Text("日 · 周 · 月").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
+                            Text("Day · week · month").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                         }
                         .frame(width: 72, height: 30)
                     } else if account.isSiliconFlowAccount {
                         VStack(alignment: .trailing, spacing: 3) {
                             Image(systemName: "info.circle").font(.system(size: 14)).foregroundStyle(WalletColors.accent)
-                            Text("单位未知").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
+                            Text("Unit unknown").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                         }
                         .frame(width: 72, height: 30)
                     } else if account.isTogetherAIAccount {
                         VStack(alignment: .trailing, spacing: 3) {
                             Text("USD").font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
-                            Text("组织 · Beta").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
+                            Text("Organization · Beta").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                         }
                         .frame(width: 72, height: 30)
                     } else {
@@ -638,11 +644,11 @@ private struct HomeAccountCard: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 HStack {
-                    metadataCell(account.isOpenRouterAccount || account.isTogetherAIAccount || account.isFireworksAccount ? "用量读取" : account.isSiliconFlowAccount ? "账户字段" : "余额快照", value: account.isFireworksAccount ? (account.fireworksUsageMetrics == nil ? "SELF 待查" : "认证主体费用") : account.isOpenRouterAccount ? (account.openRouterMetrics == nil ? "未同步" : "官方 Key") : account.isSiliconFlowAccount ? (account.siliconFlowMetrics == nil ? "未同步" : "官方 API") : account.isTogetherAIAccount ? (account.togetherUsageMetrics == nil ? "Beta 待查" : "组织级 USD") : "\(account.balanceSnapshots.count) 次")
+                    metadataCell(account.isOpenRouterAccount || account.isTogetherAIAccount || account.isFireworksAccount ? "Usage read" : account.isSiliconFlowAccount ? "Account fields" : "Balance snapshot", value: account.isFireworksAccount ? (account.fireworksUsageMetrics == nil ? "SELF pending" : "Authenticated-subject costs") : account.isOpenRouterAccount ? (account.openRouterMetrics == nil ? "Not synced" : "Official key") : account.isSiliconFlowAccount ? (account.siliconFlowMetrics == nil ? "Not synced" : "Official API") : account.isTogetherAIAccount ? (account.togetherUsageMetrics == nil ? "Beta pending" : "Organization-level USD") : "\(account.balanceSnapshots.count) snapshots")
                     Divider().overlay(WalletColors.stroke).frame(height: 28)
-                    metadataCell("调用状态", value: availabilityText)
+                    metadataCell("Availability", value: availabilityText)
                     Divider().overlay(WalletColors.stroke).frame(height: 28)
-                    metadataCell("最近同步", value: account.lastUpdated.map(WalletDateFormat.localDateTime) ?? "未同步")
+                    metadataCell("Last synced", value: account.lastUpdated.map(WalletDateFormat.localDateTime) ?? "Not synced")
                 }
                 .padding(10)
                 .background(WalletColors.panelLight.opacity(0.75), in: RoundedRectangle(cornerRadius: 14))
@@ -654,67 +660,67 @@ private struct HomeAccountCard: View {
         let text: String
         let color: Color
         if !hasKey {
-            text = "无密钥"
+            text = "No key"
             color = WalletColors.muted
         } else if !account.monitoringEnabled {
-            text = "仅保存"
+            text = "Stored only"
             color = WalletColors.muted
         } else if account.isFireworksAccount, account.lastSyncError != nil {
-            text = "读取失败"
+            text = "Read failed"
             color = WalletColors.warning
         } else if account.isFireworksAccount, account.fireworksUsageMetrics != nil {
-            text = "SELF 成本"
+            text = "SELF costs"
             color = WalletColors.mint
         } else if account.isFireworksAccount {
-            text = "SELF 待查"
+            text = "SELF pending"
             color = WalletColors.accent
         } else if account.isOpenRouterAccount, account.openRouterMetrics != nil {
-            text = "已读取"
+            text = "Read"
             color = WalletColors.mint
         } else if account.isSiliconFlowAccount, account.siliconFlowMetrics != nil {
-            text = "已读取"
+            text = "Read"
             color = WalletColors.mint
         } else if account.isTogetherAIAccount, account.lastSyncError != nil {
-            text = "读取失败"
+            text = "Read failed"
             color = WalletColors.warning
         } else if account.isTogetherAIAccount, account.togetherUsageMetrics != nil {
-            text = "组织数据"
+            text = "Organization data"
             color = WalletColors.mint
         } else if account.isTogetherAIAccount {
-            text = account.monitoringEnabled ? "Beta 待查" : "未启用"
+            text = account.monitoringEnabled ? "Beta pending" : "Not enabled"
             color = account.monitoringEnabled ? WalletColors.accent : WalletColors.muted
         } else if let available = account.isAvailableForRequests {
-            text = available ? "可调用" : "余额不足"
+            text = available ? "Available for requests" : "Insufficient balance"
             color = available ? WalletColors.mint : WalletColors.warning
         } else {
-            text = (account.isDeepSeekAccount || account.isOpenRouterAccount || account.isSiliconFlowAccount || account.isTogetherAIAccount || account.isFireworksAccount) ? "待刷新" : "仅保存"
+            text = (account.isDeepSeekAccount || account.isOpenRouterAccount || account.isSiliconFlowAccount || account.isTogetherAIAccount || account.isFireworksAccount) ? "Awaiting refresh" : "Stored only"
             color = (account.isDeepSeekAccount || account.isOpenRouterAccount || account.isSiliconFlowAccount || account.isTogetherAIAccount || account.isFireworksAccount) ? WalletColors.accent : WalletColors.muted
         }
-        return Text(text).font(.system(size: 10, weight: .medium)).foregroundStyle(color)
+        return Text(AppLocalization.string(text)).font(.system(size: 10, weight: .medium)).foregroundStyle(color)
             .padding(.horizontal, 9).padding(.vertical, 6)
             .background(WalletColors.panelLight, in: Capsule())
     }
 
     private var availabilityText: String {
         if account.isFireworksAccount {
-            return account.fireworksUsageMetrics == nil ? (account.monitoringEnabled ? "SELF 待查" : "未启用") : "SELF 认证主体"
+            return account.fireworksUsageMetrics == nil ? (account.monitoringEnabled ? "SELF pending" : "Not enabled") : "SELF authenticated subject"
         }
         if account.isOpenRouterAccount {
-            return account.openRouterMetrics == nil ? "未查询" : "Key 级数据"
+            return account.openRouterMetrics == nil ? "Not queried" : "Key-level data"
         }
         if account.isSiliconFlowAccount {
-            return account.siliconFlowMetrics == nil ? "未查询" : "官方账户字段"
+            return account.siliconFlowMetrics == nil ? "Not queried" : "Official account fields"
         }
         if account.isTogetherAIAccount {
-            return account.togetherUsageMetrics == nil ? (account.monitoringEnabled ? "Beta 待查" : "未启用") : "组织级 USD"
+            return account.togetherUsageMetrics == nil ? (account.monitoringEnabled ? "Beta pending" : "Not enabled") : "Organization-level USD"
         }
-        guard let available = account.isAvailableForRequests else { return "未查询" }
-        return available ? "可用" : "不足"
+        guard let available = account.isAvailableForRequests else { return "Not queried" }
+        return available ? "Available" : "Insufficient"
     }
 
     private var openRouterRemainingText: String {
-        guard let metrics = account.openRouterMetrics else { return "未同步" }
-        guard let remaining = metrics.preferredRemainingAmount else { return metrics.hasEffectiveBudget ? "—" : "Key 未设上限" }
+        guard let metrics = account.openRouterMetrics else { return "Not synced" }
+        guard let remaining = metrics.preferredRemainingAmount else { return metrics.hasEffectiveBudget ? "—" : "No limit set for this key" }
         return money(remaining)
     }
 
@@ -725,8 +731,8 @@ private struct HomeAccountCard: View {
 
     private func metadataCell(_ title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 9)).foregroundStyle(WalletColors.muted)
-            Text(value).font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
+            Text(AppLocalization.string(title)).font(.system(size: 9)).foregroundStyle(WalletColors.muted)
+            Text(AppLocalization.string(value)).font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -773,7 +779,7 @@ private struct BalanceSparkline: View {
                 .stroke(WalletColors.stroke, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
             }
         }
-        .accessibilityLabel(values.count > 1 ? "余额历史趋势" : "尚无余额趋势")
+        .accessibilityLabel(AppLocalization.string(values.count > 1 ? "Balance history trend" : "No balance trend yet"))
     }
 }
 
@@ -809,14 +815,14 @@ struct ModelDirectoryView: View {
             ScrollView(showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     HStack(alignment: .firstTextBaseline) {
-                        pageTitle("模型")
+                        pageTitle("Models")
                         Spacer()
                         if !models.isEmpty {
-                            Text("已加载 \(models.count) 个")
+                            Text(AppLocalization.format("Models loaded: %@", String(models.count)))
                                 .font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.muted)
                         }
                     }
-                    Text("搜索五家热门服务商的官方模型目录。")
+                    Text("Search the official model catalogs of five popular providers.")
                         .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -839,7 +845,7 @@ struct ModelDirectoryView: View {
 
                     HStack(spacing: 9) {
                         Image(systemName: "magnifyingglass").foregroundStyle(WalletColors.muted)
-                        TextField("搜索模型名称、ID 或描述", text: $searchText)
+                        TextField("Search model names, IDs, or descriptions", text: $searchText)
                             .font(.system(size: 13))
                             .foregroundStyle(WalletColors.primaryText)
                             .textInputAutocapitalization(.never)
@@ -849,7 +855,7 @@ struct ModelDirectoryView: View {
                                 Image(systemName: "xmark.circle.fill").foregroundStyle(WalletColors.muted)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("清除搜索")
+                            .accessibilityLabel("Clear search")
                         }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 12)
@@ -861,20 +867,20 @@ struct ModelDirectoryView: View {
                                 ProviderBadge(name: selectedProvider.name, size: 42)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(selectedProvider.name).font(.system(size: 17, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                                    Text(selectedProvider.catalogRequiresAPIKey ? "官方只读目录 · 需已保存该厂商 Key" : "官方公开目录 · 无需 API Key")
+                                    Text(AppLocalization.string(selectedProvider.catalogRequiresAPIKey ? "Official read-only catalog · This provider’s saved Key required" : "Official public catalog · No API Key required"))
                                         .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                                 }
                                 Spacer()
                             }
                             Divider().overlay(WalletColors.stroke)
-                            copyRow("API 基础地址", value: selectedProvider.baseURL)
-                            copyRow("模型目录 API", value: selectedProvider.officialModelsURL)
+                            copyRow("API Base URL", value: selectedProvider.baseURL)
+                            copyRow("Model Catalog API", value: selectedProvider.officialModelsURL)
                             HStack(spacing: 10) {
                                 Link(destination: URL(string: selectedProvider.officialDocsURL)!) {
-                                    Label("官方文档", systemImage: "book.closed")
+                                    Label("Official documentation", systemImage: "book.closed")
                                 }
                                 Link(destination: URL(string: selectedProvider.apiKeyURL)!) {
-                                    Label("注册 / 管理 Key", systemImage: "arrow.up.right.square")
+                                    Label("Register / Manage Key", systemImage: "arrow.up.right.square")
                                 }
                             }
                             .font(.system(size: 11, weight: .medium))
@@ -885,8 +891,8 @@ struct ModelDirectoryView: View {
                     if selectedProviderID == "openrouter" {
                         Toggle(isOn: $showFreeOnly) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("只显示免费模型").font(.system(size: 13, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                                Text("按官方 :free 标识或输入、输出价格均为 0 筛选")
+                                Text("Show free models only").font(.system(size: 13, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
+                                Text("Filter by the official :free tag or zero input and output prices")
                                     .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                             }
                         }
@@ -900,7 +906,7 @@ struct ModelDirectoryView: View {
                         HStack(spacing: 8) {
                             if isLoading { ProgressView().tint(WalletColors.background) }
                             else { Image(systemName: "arrow.clockwise") }
-                            Text(isLoading ? "读取官方目录中…" : models.isEmpty ? "读取官方模型目录" : "刷新官方模型目录")
+                            Text(AppLocalization.string(isLoading ? "Loading official catalog…" : models.isEmpty ? "Load official model catalog" : "Refresh official model catalog"))
                         }
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(WalletColors.background)
@@ -922,25 +928,25 @@ struct ModelDirectoryView: View {
                             VStack(alignment: .leading, spacing: 9) {
                                 Image(systemName: selectedProvider.catalogRequiresAPIKey ? "key.horizontal" : "square.stack.3d.up")
                                     .font(.system(size: 25)).foregroundStyle(WalletColors.accent)
-                                Text(fetchedAt == nil ? "尚未加载模型清单" : "官方目录暂时为空")
+                                Text(AppLocalization.string(fetchedAt == nil ? "Model list not loaded yet" : "The official catalog is temporarily empty"))
                                     .font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                                Text(fetchedAt != nil
-                                     ? "官方接口已成功返回，但当前没有可显示的模型。可稍后手动刷新重试。"
+                                Text(AppLocalization.string(fetchedAt != nil
+                                     ? "The official API responded successfully, but there are currently no models to display. Try refreshing manually later."
                                      : selectedProvider.catalogRequiresAPIKey
-                                        ? "保存该厂商的 API Key 后，点上方按钮读取官方只读模型目录。不会调用模型推理，也不会自动测试密钥。"
-                                        : "OpenRouter 模型目录无需 Key。点上方按钮即可读取官方模型名称、ID 和价格信息。")
+                                        ? "Save this provider’s API Key, then tap the button above to load its official read-only model catalog. No model inference is performed, and the key is not tested automatically."
+                                        : "The OpenRouter model catalog does not require a Key. Tap the button above to load official model names, IDs, and pricing information."))
                                     .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     } else {
-                        SectionHeading(title: "模型", trailing: "显示 \(visibleModels.count) / \(models.count) 个")
+                        SectionHeading(title: "Models", trailing: AppLocalization.format("Showing %@ of %@", String(visibleModels.count), String(models.count)))
                         if visibleModels.isEmpty {
                             WalletCard {
-                                Text(searchText.isEmpty
-                                     ? "当前目录没有符合免费筛选条件的模型；可关闭筛选查看完整清单。"
-                                     : "没有匹配的模型，试试更短的名称或模型 ID。")
+                                Text(AppLocalization.string(searchText.isEmpty
+                                     ? "No models in the current catalog match the free filter; turn off the filter to see the full list."
+                                     : "No matching models. Try a shorter name or model ID."))
                                     .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             }
                         }
@@ -948,13 +954,13 @@ struct ModelDirectoryView: View {
                             modelCard(model)
                         }
                         if let fetchedAt {
-                            Text("目录更新时间：\(WalletDateFormat.localDateTime(fetchedAt)) · 来源：\(selectedProvider.officialModelsURL)")
+                            Text(AppLocalization.format("Catalog updated: %@ · Source: %@", WalletDateFormat.localDateTime(fetchedAt), selectedProvider.officialModelsURL))
                                 .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
 
-                    Text("模型列表只在你点击刷新时读取；API Key 只从本机 Keychain 取出，并只发往对应厂商官方 HTTPS 主机。免费标记仅对 OpenRouter 按其官方目录字段判断；其他厂商没有可直接套用的统一免费字段。")
+                    Text("The model list is loaded only when you tap Refresh; API Keys are retrieved only from this device’s Keychain and sent only to the corresponding provider’s official HTTPS host. Free status is determined for OpenRouter using its official catalog fields; other providers have no uniform free field that can be applied directly.")
                         .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 3)
@@ -976,15 +982,15 @@ struct ModelDirectoryView: View {
             fetchedAt = nil
             showFreeOnly = false
         }
-        .alert("剪贴板", isPresented: $isShowingCopyAlert) {
-            Button("好", role: .cancel) { copyMessage = nil }
+        .alert("Clipboard", isPresented: $isShowingCopyAlert) {
+            Button("OK", role: .cancel) { copyMessage = nil }
         } message: { Text(copyMessage ?? "") }
     }
 
     private func copyRow(_ title: String, value: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(WalletColors.muted)
+                Text(AppLocalization.string(title)).font(.system(size: 10, weight: .medium)).foregroundStyle(WalletColors.muted)
                 Text(value).font(.system(size: 10, design: .monospaced)).foregroundStyle(WalletColors.primaryText)
                     .textSelection(.enabled).lineLimit(2).minimumScaleFactor(0.78)
             }
@@ -995,7 +1001,7 @@ struct ModelDirectoryView: View {
                     .background(WalletColors.panelLight, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("复制\(title)")
+            .accessibilityLabel(AppLocalization.format("Copy %@", AppLocalization.string(title)))
         }
     }
 
@@ -1007,7 +1013,7 @@ struct ModelDirectoryView: View {
                         Text(model.displayName).font(.system(size: 13, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
                             .lineLimit(2)
                         if model.isOfficiallyFree {
-                            Text("免费").font(.system(size: 9, weight: .bold)).foregroundStyle(WalletColors.background)
+                            Text("Free").font(.system(size: 9, weight: .bold)).foregroundStyle(WalletColors.background)
                                 .padding(.horizontal, 7).padding(.vertical, 4).background(WalletColors.accent, in: Capsule())
                         }
                     }
@@ -1015,16 +1021,16 @@ struct ModelDirectoryView: View {
                         .textSelection(.enabled).lineLimit(2).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 0)
-                Button { copy(model.id, label: "模型 ID") } label: {
-                    Label("复制", systemImage: "doc.on.doc")
+                Button { copy(model.id, label: "Model ID") } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(WalletColors.accent)
                         .padding(.horizontal, 9).padding(.vertical, 7)
                         .background(WalletColors.panelLight, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("复制模型 ID")
-                .accessibilityHint("将 \(model.id) 复制到剪贴板")
+                .accessibilityLabel("Copy model ID")
+                .accessibilityHint(AppLocalization.format("Copy %@ to the clipboard", model.id))
             }
             if let pricingText = model.pricingText {
                 Text(pricingText).font(.system(size: 9)).foregroundStyle(WalletColors.muted)
@@ -1059,7 +1065,7 @@ struct ModelDirectoryView: View {
             [[UTType.utf8PlainText.identifier: value]],
             options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)]
         )
-        copyMessage = "已复制\(label)。"
+        copyMessage = AppLocalization.format("Copied %@.", AppLocalization.string(label))
         isShowingCopyAlert = true
     }
 }
@@ -1079,10 +1085,10 @@ private struct CrossProviderUsageTrends: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
-            SectionHeading(title: "跨服务商用量趋势", trailing: "原始口径分列")
+            SectionHeading(title: "Cross-provider usage trends", trailing: "Separate original metrics")
             if trendAccounts.isEmpty {
                 WalletCard {
-                    Text("目前还没有已支持用量趋势的账户。OpenRouter、Together AI 和 Fireworks 的数据可在成功刷新后显示。")
+                    Text("No accounts with supported usage trends yet. OpenRouter, Together AI, and Fireworks data will appear after a successful refresh.")
                         .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1098,7 +1104,7 @@ private struct CrossProviderUsageTrends: View {
                     }
                 }
             }
-            Text("OpenRouter 是 Key 级 UTC 日用量观测；Together 是组织级当月 USD 成本观测；Fireworks 是当前认证主体 SELF 的 UTC 日成本。各曲线不跨服务商相加。OpenRouter 与 Together 的本机历史从本版本后的成功刷新开始，不回填；空白不代表 0。")
+            Text("OpenRouter shows key-level daily UTC usage; Together shows organization-level USD costs for the current month; Fireworks shows the current authenticated subject's daily UTC SELF costs. Curves are not added across providers. Local OpenRouter and Together history begins with successful refreshes after this version and is not backfilled; blank does not mean 0.")
                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -1110,7 +1116,7 @@ private struct SnapshotUsageTrendCard: View {
     let metric: UsageTrendMetric
 
     private var title: String {
-        metric == .openRouterDailyUsage ? "Key 级 · UTC 日用量观测" : "组织级 · 当月 USD 用量观测"
+        metric == .openRouterDailyUsage ? "Key-level · daily UTC usage" : "Organization-level · USD usage this month"
     }
 
     private var points: [UsageTrendSnapshot] {
@@ -1133,7 +1139,7 @@ private struct SnapshotUsageTrendCard: View {
                     ProviderBadge(name: account.name, providerID: account.providerIconID, size: 34)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(account.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                        Text(title).font(.system(size: 10)).foregroundStyle(WalletColors.muted)
+                        Text(AppLocalization.string(title)).font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                     }
                     Spacer(minLength: 4)
                     Text("USD").font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
@@ -1143,36 +1149,36 @@ private struct SnapshotUsageTrendCard: View {
                         Text("US$\(latest.valueUSD.formatted(.number.precision(.fractionLength(2))))")
                             .font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
                         Spacer()
-                        Text("最近 \(points.count) 次采样")
+                        Text(AppLocalization.format("Last %@ samples", String(points.count)))
                             .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                     }
                     if points.count > 1 {
                         Chart(points) { point in
-                            LineMark(x: .value("采样时间", point.capturedAt), y: .value("USD", point.valueUSD))
+                            LineMark(x: .value("Sample time", point.capturedAt), y: .value("USD", point.valueUSD))
                                 .interpolationMethod(.catmullRom)
                                 .foregroundStyle(WalletColors.accent)
-                            PointMark(x: .value("采样时间", point.capturedAt), y: .value("USD", point.valueUSD))
+                            PointMark(x: .value("Sample time", point.capturedAt), y: .value("USD", point.valueUSD))
                                 .foregroundStyle(WalletColors.accent)
                         }
                         .chartYScale(domain: .automatic(includesZero: true))
                         .chartXAxis {
                             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                                 AxisGridLine().foregroundStyle(WalletColors.stroke.opacity(0.6))
-                                AxisValueLabel(format: .dateTime.month(.twoDigits).day().locale(Locale(identifier: "zh_CN")))
+                                AxisValueLabel(format: .dateTime.month(.twoDigits).day().locale(.autoupdatingCurrent))
                                     .foregroundStyle(WalletColors.muted)
                             }
                         }
                         .frame(height: 112)
                     } else {
-                        Text("首条观测已保存；后续成功刷新会逐步形成趋势。")
+                        Text("The first observation is saved; subsequent successful refreshes will gradually form a trend.")
                             .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                     }
-                    Text("更新时间：\(WalletDateFormat.localDateTime(latest.capturedAt)) · 官方范围保持不变")
+                    Text(AppLocalization.format("Updated: %@ · Official scope unchanged", WalletDateFormat.localDateTime(latest.capturedAt)))
                         .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                 } else {
-                    Text(account.monitoringEnabled
-                         ? "尚无成功采样；下一次刷新后从此刻开始记录，不回填历史。"
-                         : "此账户未启用实时读取；启用并成功刷新后才会开始本机留存。")
+                    Text(AppLocalization.string(account.monitoringEnabled
+                        ? "No successful samples yet; recording will begin at the next refresh, with no historical backfill."
+                        : "Live reading is not enabled for this account; local history begins after it is enabled and refreshed successfully."))
                         .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1216,10 +1222,10 @@ private struct FireworksTrendCard: View {
                     ProviderBadge(name: account.name, providerID: account.providerIconID, size: 34)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(account.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                        Text("SELF · 近 30 个 UTC 日成本").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
+                        Text("SELF · Costs for the past 30 UTC days").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                     }
                     Spacer(minLength: 4)
-                    Text("按币种分列").font(.system(size: 9, weight: .semibold)).foregroundStyle(WalletColors.accent)
+                    Text("Separate by currency").font(.system(size: 9, weight: .semibold)).foregroundStyle(WalletColors.accent)
                 }
                 if let metrics, !metrics.dailyCosts.isEmpty {
                     Text(metrics.formattedTotalsByCurrency)
@@ -1229,26 +1235,26 @@ private struct FireworksTrendCard: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(currency).font(.system(size: 9, weight: .semibold)).foregroundStyle(WalletColors.muted)
                             Chart(dailyPoints) { point in
-                                BarMark(x: .value("UTC 日", point.day), y: .value(currency, point.amount))
+                                BarMark(x: .value("UTC day", point.day), y: .value(currency, point.amount))
                                     .foregroundStyle(WalletColors.accent)
                             }
                             .chartYScale(domain: .automatic(includesZero: true))
                             .chartXAxis {
                                 AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                                     AxisGridLine().foregroundStyle(WalletColors.stroke.opacity(0.6))
-                                    AxisValueLabel(format: Date.FormatStyle(date: .omitted, time: .omitted, locale: Locale(identifier: "zh_CN"), calendar: Calendar(identifier: .gregorian), timeZone: TimeZone(secondsFromGMT: 0)!).month(.twoDigits).day())
+                                    AxisValueLabel(format: Date.FormatStyle(date: .omitted, time: .omitted, locale: .autoupdatingCurrent, calendar: Calendar(identifier: .gregorian), timeZone: TimeZone(secondsFromGMT: 0)!).month(.twoDigits).day())
                                         .foregroundStyle(WalletColors.muted)
                                 }
                             }
                             .frame(height: 92)
                         }
                     }
-                    Text("当前认证主体 SELF · 非余额；费用可能延迟，当前 UTC 日可能不完整。")
+                    Text("Current authenticated subject SELF · not a balance; costs may be delayed, and the current UTC day may be incomplete.")
                         .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                 } else {
                     Text(account.monitoringEnabled
-                         ? "尚无成功的 Fireworks 成本读取；刷新后会显示官方近 30 日数据。"
-                         : "此账户未启用实时读取；启用并成功刷新后才会显示官方近 30 日数据。")
+                         ? "No successful Fireworks cost read yet; official data for the past 30 days will appear after refresh."
+                         : "Live reading is not enabled for this account; official data for the past 30 days will appear after it is enabled and refreshed successfully.")
                         .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1313,7 +1319,7 @@ struct UsageView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
                 if pinnedAccountID == nil {
-                    pageTitle("用量与余额")
+                    pageTitle("Usage and Balances")
                     CrossProviderUsageTrends(accounts: store.accounts)
                 } else if let account = selectedAccount {
                     HomeAccountCard(
@@ -1334,17 +1340,17 @@ struct UsageView: View {
                         SnapshotUsageTrendCard(account: account, metric: .togetherMonthToDate)
                     }
                 }
-                Text(selectedAccount?.isFireworksAccount == true
-                     ? "近 30 日 Fireworks SELF 成本，按 UTC 日汇总。属于当前认证主体，不是单 Key 或组织余额；数据可能延迟。"
+                Text(AppLocalization.string(selectedAccount?.isFireworksAccount == true
+                     ? "Fireworks SELF costs for the past 30 days, totaled by UTC day. They belong to the current authenticated subject, not an individual key or organization balance; data may be delayed."
                      : selectedAccount?.isOpenRouterAccount == true
-                     ? "显示当前 Key 的额度余量及 UTC 日／周／月用量，不是账户余额。"
+                     ? "Shows the current key's remaining limit and daily/weekly/monthly UTC usage, not the account balance."
                      : selectedAccount?.isSiliconFlowAccount == true
-                        ? "保留 SiliconFlow 官方原始字段；公开 Schema 未注明单位，不加货币符号或纳入余额合计。"
+                        ? "Preserves SiliconFlow's official raw fields; the public Schema does not specify units, so no currency symbol is added and the values are excluded from balance totals."
                      : selectedAccount?.isDeepSeekAccount == true
-                            ? "余额快照仅反映变化，不是账单消费；充值或赠额也会影响差额。"
+                            ? "Balance snapshots reflect changes only, not billed spend; top-ups or grants can also affect the difference."
                      : selectedAccount?.isTogetherAIAccount == true
-                                ? "Beta 组织级当月 USD 用量，不是单 Key／项目账单；数据可能延迟，且与余额分开。"
-                                : "此服务商尚未接入官方用量接口；API Key 仅保存在本机。")
+                                ? "Beta organization-level USD usage for the month, not an individual-key or project bill; data may be delayed and is separate from balances."
+                                : "This provider has no official usage API integration yet; the API key is stored only locally."))
                     .font(.footnote).foregroundStyle(WalletColors.muted)
                     .fixedSize(horizontal: false, vertical: true).lineSpacing(2)
                 if pinnedAccountID == nil && store.accounts.count > 1 {
@@ -1380,8 +1386,9 @@ struct UsageView: View {
                     }
                 }
                 SectionHeading(
-                    title: selectedAccount?.isFireworksAccount == true ? "Fireworks SELF 按日成本" : selectedAccount?.isOpenRouterAccount == true ? "OpenRouter 官方用量" : selectedAccount?.isSiliconFlowAccount == true ? "SiliconFlow 账户字段" : selectedAccount?.isTogetherAIAccount == true ? "Together 组织级用量" : selectedAccount?.isDeepSeekAccount == true ? "DeepSeek 余额趋势" : "实时数据",
-                    trailing: selectedAccount?.isFireworksAccount == true ? "SELF · 按接口币种" : selectedAccount?.isTogetherAIAccount == true ? "USD · Beta" : selectedAccount?.isOpenRouterAccount == true ? "USD" : selectedAccount?.isSiliconFlowAccount == true ? "单位未注明" : selectedAccount?.isDeepSeekAccount == true ? "\(currency)" : "待接入"
+                    title: selectedAccount?.isFireworksAccount == true ? "Fireworks SELF daily costs" : selectedAccount?.isOpenRouterAccount == true ? "Official OpenRouter usage" : selectedAccount?.isSiliconFlowAccount == true ? "SiliconFlow account fields" : selectedAccount?.isTogetherAIAccount == true ? "Together organization-level usage" : selectedAccount?.isDeepSeekAccount == true ? "DeepSeek balance trend" : "Live data",
+                    trailing: selectedAccount?.isFireworksAccount == true ? "SELF · By API currency" : selectedAccount?.isTogetherAIAccount == true ? "USD · Beta" : selectedAccount?.isOpenRouterAccount == true ? "USD" : selectedAccount?.isSiliconFlowAccount == true ? "Unit not specified" : selectedAccount?.isDeepSeekAccount == true ? "\(currency)" : "Not integrated yet",
+                    trailingIsLocalized: selectedAccount?.isDeepSeekAccount != true
                 )
                 WalletCard {
                     if selectedAccount?.isFireworksAccount == true {
@@ -1390,8 +1397,8 @@ struct UsageView: View {
                         } else {
                             VStack(alignment: .leading, spacing: 10) {
                                 Image(systemName: "chart.xyaxis.line").font(.system(size: 26)).foregroundStyle(WalletColors.accent)
-                                Text("尚无 Fireworks SELF 成本数据").font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                                Text("填写 Account ID 和 API Key 后，在总览手动刷新；只会读取当前认证主体的按日费用。")
+                                Text("No Fireworks SELF cost data yet").font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
+                                Text("After entering the Account ID and API key, manually refresh from the overview; only the current authenticated subject's daily costs will be read.")
                                     .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -1403,8 +1410,8 @@ struct UsageView: View {
                         } else {
                             VStack(alignment: .leading, spacing: 10) {
                                 Image(systemName: "chart.xyaxis.line").font(.system(size: 26)).foregroundStyle(WalletColors.accent)
-                                Text("还没有官方用量数据").font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                                Text("添加 OpenRouter API Key 后，在总览手动刷新即可读取当前 Key 的额度与用量。")
+                                Text("No official usage data yet").font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
+                                Text("After adding an OpenRouter API key, manually refresh from the overview to read this key's limit and usage.")
                                     .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                             }
                             .frame(maxWidth: .infinity, minHeight: 170, alignment: .leading)
@@ -1415,8 +1422,8 @@ struct UsageView: View {
                         } else {
                             VStack(alignment: .leading, spacing: 10) {
                                 Image(systemName: "chart.xyaxis.line").font(.system(size: 26)).foregroundStyle(WalletColors.accent)
-                                Text("还没有官方账户字段").font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                                Text("添加 SiliconFlow API Key 后，在总览手动刷新即可读取。字段单位未在公开 Schema 中注明。")
+                                Text("No official account fields yet").font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
+                                Text("After adding a SiliconFlow API key, manually refresh from the overview to read them. Field units are not specified in the public Schema.")
                                     .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                             }
                             .frame(maxWidth: .infinity, minHeight: 170, alignment: .leading)
@@ -1427,8 +1434,8 @@ struct UsageView: View {
                         } else {
                             VStack(alignment: .leading, spacing: 10) {
                                 Image(systemName: "building.2.crop.circle").font(.system(size: 26)).foregroundStyle(WalletColors.warning)
-                                Text("尚无组织级用量数据").font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                                Text("先在添加账户页明确开启实时数据，再从首页手动刷新。此 Beta 接口需 Together 为组织开通；未开通通常返回 404。")
+                                Text("No organization-level usage data yet").font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
+                                Text("First explicitly enable live data on the Add Account page, then manually refresh from the home page. This Beta API must be enabled by Together for the organization; when unavailable, it typically returns 404.")
                                     .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -1437,41 +1444,41 @@ struct UsageView: View {
                     } else if selectedAccount?.isDeepSeekAccount != true {
                         VStack(alignment: .leading, spacing: 10) {
                             Image(systemName: "lock.shield").font(.system(size: 26)).foregroundStyle(WalletColors.accent)
-                            Text(selectedAccount == nil ? "暂无服务商" : "尚未接入官方数据")
+                            Text(AppLocalization.string(selectedAccount == nil ? "No provider" : "Official data not integrated yet"))
                                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                            Text("目前此账户只作为本地 Keychain 条目保存，不会尝试调用自定义接口。")
+                            Text("This account is currently stored only as a local Keychain entry; custom endpoints will not be called.")
                                 .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                         }
                         .frame(maxWidth: .infinity, minHeight: 170, alignment: .leading)
                     } else if history.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Image(systemName: "chart.xyaxis.line").font(.system(size: 26)).foregroundStyle(WalletColors.accent)
-                            Text(selectedAccount == nil ? "暂无账户" : "还没有余额快照")
+                            Text(AppLocalization.string(selectedAccount == nil ? "No account" : "No balance snapshots yet"))
                                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                            Text("添加 DeepSeek API Key 后，在总览手动刷新即可建立第一条记录。")
+                            Text("After adding a DeepSeek API key, manually refresh from the overview to create the first record.")
                                 .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                         }
                         .frame(maxWidth: .infinity, minHeight: 170, alignment: .leading)
                     } else {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack(alignment: .firstTextBaseline) {
-                                Text(history.last.map { amountSymbol + String(format: "%.2f", $0.amount) } ?? "—")
+                                Text(history.last.map { amountSymbol + $0.amount.formatted(.number.precision(.fractionLength(2))) } ?? "—")
                                     .font(.system(size: 25, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
                                 Spacer()
-                                Text("\(history.count) 次快照").font(.system(size: 11)).foregroundStyle(WalletColors.muted)
+                                Text(AppLocalization.format("Snapshots: %@", String(history.count))).font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             }
                             Chart(history) { point in
-                                LineMark(x: .value("时间", point.date), y: .value("余额", point.amount))
+                                LineMark(x: .value("Time", point.date), y: .value("Balance", point.amount))
                                     .interpolationMethod(.catmullRom)
                                     .foregroundStyle(WalletColors.accent)
-                                PointMark(x: .value("时间", point.date), y: .value("余额", point.amount))
+                                PointMark(x: .value("Time", point.date), y: .value("Balance", point.amount))
                                     .foregroundStyle(WalletColors.accent)
                             }
                             .chartYScale(domain: .automatic(includesZero: false))
                             .chartXAxis {
                                 AxisMarks(values: .automatic) { _ in
                                     AxisGridLine().foregroundStyle(WalletColors.stroke.opacity(0.6))
-                                    AxisValueLabel(format: .dateTime.month(.twoDigits).day().locale(Locale(identifier: "zh_CN")))
+                                    AxisValueLabel(format: .dateTime.month(.twoDigits).day().locale(.autoupdatingCurrent))
                                         .foregroundStyle(WalletColors.muted)
                                 }
                             }
@@ -1486,10 +1493,10 @@ struct UsageView: View {
                     }
                 }
                 if selectedAccount?.isDeepSeekAccount == true {
-                    SectionHeading(title: "最近快照", trailing: "最多显示 10 条")
+                    SectionHeading(title: "Recent snapshots", trailing: "Up to 10 shown")
                     if history.isEmpty {
                         WalletCard {
-                            Text("刷新后会显示每条快照及与上一次记录的余额差额。")
+                            Text("After refresh, each snapshot and its balance difference from the previous record will be shown.")
                                 .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                         }
                     } else {
@@ -1503,7 +1510,7 @@ struct UsageView: View {
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(WalletDateFormat.localDateTime(point.date))
                                                 .font(.system(size: 12, weight: .medium)).foregroundStyle(WalletColors.primaryText)
-                                            Text("余额快照").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
+                                            Text("Balance snapshot").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                                         }
                                         Spacer()
                                         VStack(alignment: .trailing, spacing: 3) {
@@ -1514,7 +1521,7 @@ struct UsageView: View {
                                                     .font(.system(size: 10, weight: .medium))
                                                     .foregroundStyle(delta < 0 ? WalletColors.warning : WalletColors.mint)
                                             } else {
-                                                Text("首次记录").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
+                                                Text("First record").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                                             }
                                         }
                                     }
@@ -1525,7 +1532,7 @@ struct UsageView: View {
                         }
                     }
                     WalletCard {
-                        Label("差额只能作为余额变化估算，不等于实际消费。充值、赠额发放或到期都可能改变余额。", systemImage: "info.circle")
+                        Label("The difference is only an estimate of balance change, not actual spend. Top-ups, grants, or expirations can change the balance.", systemImage: "info.circle")
                             .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -1541,7 +1548,7 @@ private struct SiliconFlowAccountSummary: View {
     let metrics: SiliconFlowMetrics
 
     private func rawValue(_ value: Double?) -> String {
-        guard let value else { return "官方未返回" }
+        guard let value else { return "Not returned by the official API" }
         return value.formatted(.number.precision(.fractionLength(0...6)))
     }
 
@@ -1561,17 +1568,17 @@ private struct SiliconFlowAccountSummary: View {
                     Text(rawValue(metrics.totalBalance)).font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
                 }
                 Spacer()
-                Text("单位未注明")
+                Text("Unit not specified")
                     .font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
                     .padding(.horizontal, 9).padding(.vertical, 6).background(WalletColors.panelLight, in: Capsule())
             }
             Divider().overlay(WalletColors.stroke)
             fieldRow("balance", value: metrics.balance)
             fieldRow("chargeBalance", value: metrics.chargeBalance)
-            Text("字段名保持官方 JSON 原文。官方 Schema 未注明这三项数据的币种或计量单位，因此不加货币符号，也不纳入 USD／CAD／CNY 合计。")
+            Text("Field names remain exactly as in the official JSON. The official Schema does not specify the currency or unit for these three values, so no currency symbol is added and they are excluded from USD/CAD/CNY totals.")
                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("数据更新时间：\(WalletDateFormat.localDateTime(metrics.fetchedAt))")
+            Text(AppLocalization.format("Data updated: %@", WalletDateFormat.localDateTime(metrics.fetchedAt)))
                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
         }
     }
@@ -1588,7 +1595,7 @@ private struct TogetherUsageSummary: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("本月组织用量成本").font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.muted)
+                    Text("Organization usage cost this month").font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.muted)
                     Text(formattedTotal).font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
                 }
                 Spacer()
@@ -1598,25 +1605,25 @@ private struct TogetherUsageSummary: View {
             }
             HStack(spacing: 7) {
                 Image(systemName: "building.2.fill").foregroundStyle(WalletColors.accent)
-                Text("组织级 · 非当前 Key／项目专属用量").foregroundStyle(WalletColors.muted)
+                Text("Organization-level · not usage specific to the current key/project").foregroundStyle(WalletColors.muted)
             }
             .font(.system(size: 11, weight: .medium))
             Divider().overlay(WalletColors.stroke)
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("账期").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
+                    Text("Billing period").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                     Text(metrics.billingPeriod).font(.system(size: 13, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text("用量明细行").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
+                    Text("Usage line items").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                     Text("\(metrics.lineItemCount)").font(.system(size: 13, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
                 }
             }
-            Text("按 UTC 日窗口汇总官方 cost 字段；Beta 按组织开通，当月数据可能延迟最多约 1 小时。此数值是用量成本合计，不是账户余额或扣除抵扣后的应付账单。")
+            Text("The official cost field is totaled by UTC-day window; the Beta feature is enabled per organization, and current-month data may be delayed by up to about 1 hour. This is total usage cost, not an account balance or a payable bill after credits.")
                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("数据更新时间：\(WalletDateFormat.localDateTime(metrics.fetchedAt))")
+            Text(AppLocalization.format("Data updated: %@", WalletDateFormat.localDateTime(metrics.fetchedAt)))
                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
         }
     }
@@ -1641,8 +1648,8 @@ private struct FireworksUsageSummary: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("近 30 个 UTC 日费用").font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.muted)
-                    Text(metrics.dailyCosts.isEmpty ? "无费用记录" : metrics.formattedTotalsByCurrency)
+                    Text("Costs for the past 30 UTC days").font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.muted)
+                    Text(AppLocalization.string(metrics.dailyCosts.isEmpty ? "No cost records" : metrics.formattedTotalsByCurrency))
                         .font(.system(size: 23, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
                         .lineLimit(2).minimumScaleFactor(0.75)
                 }
@@ -1651,12 +1658,12 @@ private struct FireworksUsageSummary: View {
                     .font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
                     .padding(.horizontal, 9).padding(.vertical, 6).background(WalletColors.panelLight, in: Capsule())
             }
-            Text("当前认证主体成本；不是单 API Key 或整个组织成本。费用不计入余额合计。")
+            Text("Current authenticated-subject costs; not the cost of a single API key or the entire organization. Costs are excluded from balance totals.")
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Divider().overlay(WalletColors.stroke)
             if metrics.dailyCosts.isEmpty {
-                Text("所选 UTC 日期范围内没有返回费用明细。")
+                Text("No cost details were returned for the selected UTC date range.")
                     .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
             } else {
                 ForEach(metrics.dailyCosts.reversed()) { cost in
@@ -1668,10 +1675,15 @@ private struct FireworksUsageSummary: View {
                 }
             }
             if metrics.attributionCompleteness?.uppercased() == "INCOMPLETE" {
-                Label("Fireworks 标记此报告的历史归属可能不完整。", systemImage: "exclamationmark.circle")
+                Label("Fireworks marked the historical attribution in this report as potentially incomplete.", systemImage: "exclamationmark.circle")
                     .font(.system(size: 10)).foregroundStyle(WalletColors.warning)
             }
-            Text("查询区间：\(formattedDay(metrics.startTime)) 至 \(formattedTimestampUTC(metrics.endTime))；当前 UTC 日可能只是部分数据，成本汇总也可能延迟。更新时间：\(WalletDateFormat.localDateTime(metrics.fetchedAt))。")
+            Text(AppLocalization.format(
+                "Query range: %@ to %@; the current UTC day may contain partial data, and cost totals may also be delayed. Updated: %@.",
+                formattedDay(metrics.startTime),
+                formattedTimestampUTC(metrics.endTime),
+                WalletDateFormat.localDateTime(metrics.fetchedAt)
+            ))
                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -1684,22 +1696,22 @@ private struct OpenRouterUsageSummary: View {
     private var hasEffectiveBudget: Bool { metrics.hasEffectiveBudget }
 
     private var remainingTitle: String {
-        hasEffectiveBudget ? "当前生效预算余量" : "此 Key 剩余额度"
+        hasEffectiveBudget ? "Remaining current effective budget" : "Remaining limit for this key"
     }
 
     private var remainingText: String {
-        guard let remaining = metrics.preferredRemainingAmount else { return hasEffectiveBudget ? "—" : "Key 未设上限" }
+        guard let remaining = metrics.preferredRemainingAmount else { return hasEffectiveBudget ? "—" : "No limit set for this key" }
         return money(remaining)
     }
 
     private var resetPeriodText: String {
         let interval = hasEffectiveBudget ? metrics.effectiveBudgetResetInterval : metrics.limitReset
         switch interval?.lowercased() {
-        case "daily": return "每日重置"
-        case "weekly": return "每周重置"
-        case "monthly": return "每月重置"
-        case .some(let value): return "周期：\(value)"
-        case .none: return "未提供重置周期"
+        case "daily": return "Resets daily"
+        case "weekly": return "Resets weekly"
+        case "monthly": return "Resets monthly"
+        case .some(let value): return AppLocalization.format("Cycle: %@", value)
+        case .none: return AppLocalization.string("Reset period not provided")
         }
     }
 
@@ -1710,7 +1722,7 @@ private struct OpenRouterUsageSummary: View {
 
     private func usageCell(_ title: String, value: Double?) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(WalletColors.muted)
+            Text(AppLocalization.string(title)).font(.system(size: 10, weight: .medium)).foregroundStyle(WalletColors.muted)
             Text(money(value)).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1720,20 +1732,20 @@ private struct OpenRouterUsageSummary: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(remainingTitle).font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.muted)
-                    Text(remainingText).font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
+                    Text(AppLocalization.string(remainingTitle)).font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.muted)
+                    Text(AppLocalization.string(remainingText)).font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 5) {
-                    Text(hasEffectiveBudget ? "生效预算" : "Key 上限").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
-                    Text(hasEffectiveBudget
-                         ? (metrics.effectiveBudgetLimit.map { money($0) } ?? "官方未返回")
-                         : (metrics.limit.map { money($0) } ?? "Key 未设上限"))
+                    Text(AppLocalization.string(hasEffectiveBudget ? "Effective budget" : "Key limit")).font(.system(size: 10)).foregroundStyle(WalletColors.muted)
+                    Text(AppLocalization.string(hasEffectiveBudget
+                         ? (metrics.effectiveBudgetLimit.map { money($0) } ?? "Not returned by the official API")
+                         : (metrics.limit.map { money($0) } ?? "No limit set for this key")))
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(WalletColors.accent)
-                    Text(resetPeriodText)
+                    Text(AppLocalization.string(resetPeriodText))
                         .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                     if hasEffectiveBudget {
-                        Text(metrics.normalizedEffectiveBudgetScope.map { "官方范围：\($0)" } ?? "官方范围未返回")
+                        Text(metrics.normalizedEffectiveBudgetScope.map { AppLocalization.format("Official scope: %@", $0) } ?? AppLocalization.string("Official scope not returned"))
                             .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                             .multilineTextAlignment(.trailing)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1742,15 +1754,18 @@ private struct OpenRouterUsageSummary: View {
             }
             Divider().overlay(WalletColors.stroke)
             HStack(spacing: 8) {
-                usageCell("今天 · UTC", value: metrics.usageDaily)
-                usageCell("本周 · UTC", value: metrics.usageWeekly)
-                usageCell("本月 · UTC", value: metrics.usageMonthly)
+                usageCell("Today · UTC", value: metrics.usageDaily)
+                usageCell("This week · UTC", value: metrics.usageWeekly)
+                usageCell("This month · UTC", value: metrics.usageMonthly)
             }
             if let used = metrics.freeModelDailyUsed, let limit = metrics.freeModelDailyLimit {
-                Label("免费模型请求：\(used) / \(limit) 次（UTC 今日）", systemImage: "sparkles")
+                Label(AppLocalization.format("Free-model requests: %@ / %@ (today UTC)", String(used), String(limit)), systemImage: "sparkles")
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.accent)
             }
-            Text("返回生效预算数据时，余量优先使用 OpenRouter 官方 effective_budget.remaining_usd；若该值缺失则显示“—”，不回退为此 Key 的余量。未返回生效预算数据时显示 Key 余量；空白或缺失范围按未提供处理。预算／限额不是账户余额；用量仅为此 Key 的统计。数据更新时间：\(WalletDateFormat.localDateTime(metrics.fetchedAt))。")
+            Text(AppLocalization.format(
+                "When effective budget data is returned, the remaining amount uses OpenRouter's official effective_budget.remaining_usd first; if missing, “—” is shown rather than falling back to this key's remaining amount. If effective budget data is not returned, the key's remaining amount is shown; blank or missing scope is treated as not provided. Budgets/limits are not account balances; usage is counted for this key only. Data updated: %@.",
+                WalletDateFormat.localDateTime(metrics.fetchedAt)
+            ))
                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -1777,7 +1792,7 @@ struct SettingsView: View {
                             notificationsEnabled = true
                         } else {
                             notificationsEnabled = false
-                            alertMessage = "系统未授权通知。你可以在 iPhone 的“设置 > 通知”中允许 QuotaNook 通知后再开启。"
+                            alertMessage = AppLocalization.string("System notification permission was not granted. Allow QuotaNook notifications in iPhone Settings > Notifications, then enable this option.")
                             isShowingAlert = true
                         }
                     }
@@ -1791,15 +1806,15 @@ struct SettingsView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 22) {
-                pageTitle("设置")
-                SectionHeading(title: "默认服务商与外观")
+                pageTitle("Settings")
+                SectionHeading(title: "Default Provider and Appearance")
                 WalletCard {
                     VStack(alignment: .leading, spacing: 14) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("新增账户默认服务商").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
-                            Text("热门列表只包含 OpenRouter、DeepSeek、OpenAI、Anthropic 和 Google。")
+                            Text("Default Provider for New Accounts").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
+                            Text("The popular list includes only OpenRouter, DeepSeek, OpenAI, Anthropic, and Google.")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
-                            Picker("默认服务商", selection: $defaultProviderID) {
+                            Picker("Default Provider", selection: $defaultProviderID) {
                                 ForEach(ProviderTemplate.popular) { provider in
                                     Text(provider.name).tag(provider.id)
                                 }
@@ -1809,10 +1824,10 @@ struct SettingsView: View {
                         }
                         Divider().overlay(WalletColors.stroke)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("外观").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
-                            Text("跟随 iOS 浅／深色模式，或固定使用下列深色主题。")
+                            Text("Appearance").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
+                            Text("Follow the iOS light/dark mode, or use one of the dark themes below.")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
-                            Picker("外观", selection: $themeMode) {
+                            Picker("Appearance", selection: $themeMode) {
                                 ForEach(WalletThemeMode.allCases) { mode in
                                     Text(mode.title).tag(mode.rawValue)
                                 }
@@ -1822,19 +1837,19 @@ struct SettingsView: View {
                         }
                     }
                 }
-                SectionHeading(title: "低余额提醒")
+                SectionHeading(title: "Low Balance Alert")
                 WalletCard {
                     VStack(alignment: .leading, spacing: 14) {
                         ToggleRow(
-                            title: "余额提醒",
-                            subtitle: "手动刷新 DeepSeek 后检查 CNY 余额",
+                            title: "Balance Alert",
+                            subtitle: "Check the CNY balance after manually refreshing DeepSeek",
                             isOn: notificationsBinding
                         )
                         Divider().overlay(WalletColors.stroke)
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("提醒阈值").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
-                                Text("低于此人民币余额时提醒").font(.system(size: 11)).foregroundStyle(WalletColors.muted)
+                                Text("Alert Threshold").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
+                                Text("Alert when the RMB balance falls below this amount").font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             }
                             Spacer()
                             HStack(spacing: 4) {
@@ -1850,19 +1865,19 @@ struct SettingsView: View {
                         .padding(.vertical, 5)
                     }
                 }
-                Text("不会在后台定时联网；仅你手动刷新且余额首次跌破阈值时，才发送本机通知。若余额维持在阈值以下，不会每次重复提醒。")
+                Text("The app does not connect on a background schedule; a local notification is sent only when you manually refresh and the balance first falls below the threshold. No repeated alerts are sent while the balance remains below it.")
                     .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 3).padding(.top, -12)
-                SectionHeading(title: "数据与隐私")
+                SectionHeading(title: "Data and Privacy")
                 WalletCard {
                     VStack(alignment: .leading, spacing: 12) {
-                        Label("API Key 保存在此设备的 Keychain", systemImage: "lock.shield")
+                        Label("API Keys Stored in This Device's Keychain", systemImage: "lock.shield")
                             .font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
-                        Text("API Key 只保存在本机 Keychain。模型目录仅在你手动刷新时访问五家厂商的官方 HTTPS 接口：OpenRouter 目录公开；DeepSeek、OpenAI、Anthropic 和 Google 只从对应官方主机取出匹配账户的 Key。自定义主机的密钥不会转发，跨主机重定向会被阻止。已有 DeepSeek、OpenRouter、SiliconFlow、Together 和 Fireworks 的官方余额／用量同步仍保留；Together 是需显式开启的组织级数据。应用没有自己的服务器。")
+                        Text("API keys are stored only in this device's Keychain. The model catalog accesses the five providers' official HTTPS APIs only when you manually refresh: the OpenRouter catalog is public; DeepSeek, OpenAI, Anthropic, and Google keys are retrieved only from their corresponding official hosts for the matching account. Keys are not forwarded to custom hosts, and cross-host redirects are blocked. Existing official balance/usage sync for DeepSeek, OpenRouter, SiliconFlow, Together, and Fireworks remains; Together is organization-level data that must be explicitly enabled. The app has no server of its own.")
                             .font(.system(size: 12)).foregroundStyle(WalletColors.muted).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                SectionHeading(title: "关于")
+                SectionHeading(title: "About")
                 WalletCard {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
@@ -1870,7 +1885,7 @@ struct SettingsView: View {
                             Spacer()
                         Text("0.8.0 · Preview").font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                         }
-                        Text("余额接口不提供精确账单消费数据；余额差额只作估算线索。SiliconFlow 单位未注明；Together 是 Beta 组织级用量，不代表单 Key 用量或应付账单。")
+                        Text("Balance APIs do not provide exact billing-spend data; balance differences are estimation clues only. SiliconFlow's unit is unspecified; Together is Beta organization-level usage and does not represent per-key usage or a payable bill.")
                             .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                     }
                 }
@@ -1879,7 +1894,7 @@ struct SettingsView: View {
             .padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 22)
         }
         .alert("QuotaNook", isPresented: $isShowingAlert) {
-            Button("好", role: .cancel) { alertMessage = nil }
+            Button("OK", role: .cancel) { alertMessage = nil }
         } message: { Text(alertMessage ?? "") }
     }
 }
@@ -1892,11 +1907,11 @@ private struct ToggleRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
-                Text(subtitle).font(.system(size: 11)).foregroundStyle(WalletColors.muted)
+                Text(AppLocalization.string(title)).font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
+                Text(AppLocalization.string(subtitle)).font(.system(size: 11)).foregroundStyle(WalletColors.muted)
             }
             Spacer()
-            Toggle(title, isOn: $isOn).labelsHidden().tint(WalletColors.accent)
+            Toggle(AppLocalization.string(title), isOn: $isOn).labelsHidden().tint(WalletColors.accent)
         }
         .padding(.vertical, 6)
     }
@@ -1919,7 +1934,7 @@ struct ProviderBadge: View {
         .frame(width: size, height: size)
         .overlay(RoundedRectangle(cornerRadius: size * 0.30, style: .continuous).stroke(badgeColor.opacity(0.22), lineWidth: 1))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name) 图标")
+        .accessibilityLabel(AppLocalization.format("%@ icon", name))
     }
 
     private var symbol: String {
@@ -1952,5 +1967,5 @@ struct ProviderBadge: View {
 }
 
 private func pageTitle(_ title: String) -> some View {
-    Text(title).font(.system(size: 25, weight: .bold)).foregroundStyle(WalletColors.primaryText)
+    Text(AppLocalization.string(title)).font(.system(size: 25, weight: .bold)).foregroundStyle(WalletColors.primaryText)
 }

@@ -48,39 +48,39 @@ struct AddAccountView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(alignment: .leading, spacing: 7) {
-                            Text(accountToEdit == nil ? "把常用 API 收进 QuotaNook" : "编辑账户连接信息")
+                            Text(AppLocalization.string(accountToEdit == nil ? "Add a frequently used API to QuotaNook" : "Edit account connection details"))
                                 .font(.system(size: 21, weight: .bold)).foregroundStyle(WalletColors.primaryText)
-                            Text(accountToEdit == nil
-                                 ? "密钥留在这台设备。开启实时数据后，只会请求对应服务商的官方只读接口。"
-                                 : "同一服务商下 API Key 留空会保留原密钥；切换服务商时留空会删除旧密钥，避免跨服务商误用。")
+                            Text(AppLocalization.string(accountToEdit == nil
+                                 ? "Your key stays on this device. When live data is enabled, only the provider’s official read-only endpoints will be requested."
+                                 : "For the same provider, leaving API Key blank keeps the existing key; when switching providers, leaving it blank deletes the old key to prevent accidental cross-provider use."))
                                 .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                         }
                         WalletCard {
                             VStack(alignment: .leading, spacing: 14) {
-                                fieldLabel("服务商")
-                                Picker("服务商", selection: $selectedID) {
-                                    Section("热门服务商") {
+                                fieldLabel("Provider")
+                                Picker("Provider", selection: $selectedID) {
+                                    Section("Popular providers") {
                                         ForEach(ProviderTemplate.popular) { template in
                                             Text(template.name).tag(template.id)
                                         }
                                     }
-                                    Section("其他已支持") {
+                                    Section("Other supported providers") {
                                         ForEach(ProviderTemplate.otherSupported) { template in
                                             Text(template.name).tag(template.id)
                                         }
                                     }
-                                    Text("自定义端点").tag("custom")
+                                    Text("Custom endpoint").tag("custom")
                                 }
                                 .tint(WalletColors.accent)
                                 .onChange(of: selectedID) { _, newValue in
                                     applyTemplate(newValue)
                                 }
                                 Divider().overlay(WalletColors.stroke)
-                                fieldLabel("显示名称")
-                                TextField("例如：我的 OpenAI", text: $name)
+                                fieldLabel("Display name")
+                                TextField("For example: My OpenAI", text: $name)
                                     .textInputAutocapitalization(.words)
                                     .textFieldStyle(WalletFieldStyle())
-                                fieldLabel("API 基础地址")
+                                fieldLabel("API Base URL")
                                 TextField("https://api.example.com/v1", text: $endpoint)
                                     .keyboardType(.URL)
                                     .textInputAutocapitalization(.never)
@@ -88,16 +88,16 @@ struct AddAccountView: View {
                                     .textFieldStyle(WalletFieldStyle())
                                 if let template = selectedTemplate {
                                     HStack(spacing: 8) {
-                                        smallAction("复制当前 API 地址", symbol: "doc.on.doc") { copy(endpoint, label: "当前 API 地址") }
+                                        smallAction("Copy current API URL", symbol: "doc.on.doc") { copy(endpoint, label: "Current API URL") }
                                         if template.supportsModelCatalog {
-                                            smallAction("复制模型目录 API", symbol: "doc.on.doc") { copy(template.officialModelsURL, label: "模型目录 API 地址") }
+                                            smallAction("Copy model catalog API", symbol: "doc.on.doc") { copy(template.officialModelsURL, label: "Model catalog API URL") }
                                         }
                                     }
                                     if template.supportsModelCatalog {
                                         HStack(spacing: 8) {
-                                            smallAction("复制 Key 管理网址", symbol: "link") { copy(template.apiKeyURL, label: "Key 管理网址") }
+                                            smallAction("Copy Key management URL", symbol: "link") { copy(template.apiKeyURL, label: "Key management URL") }
                                             Link(destination: URL(string: template.apiKeyURL)!) {
-                                                Label("打开官方页面", systemImage: "arrow.up.right.square")
+                                                Label("Open official page", systemImage: "arrow.up.right.square")
                                                     .font(.system(size: 10, weight: .medium))
                                                     .foregroundStyle(WalletColors.accent)
                                                     .padding(.horizontal, 9).padding(.vertical, 8)
@@ -107,29 +107,29 @@ struct AddAccountView: View {
                                     }
                                 }
                                 if selectedID == "fireworks" {
-                                    fieldLabel("Fireworks Account ID（非秘密）")
-                                    TextField("输入 Fireworks Account ID", text: $fireworksAccountID)
+                                    fieldLabel("Fireworks Account ID (not secret)")
+                                    TextField("Enter Fireworks Account ID", text: $fireworksAccountID)
                                         .textInputAutocapitalization(.never)
                                         .autocorrectionDisabled()
                                         .textFieldStyle(WalletFieldStyle())
                                 }
-                                fieldLabel(accountToEdit == nil ? "API Key" : "API Key（同服务商留空保留）")
-                                SecureField(accountToEdit == nil ? "粘贴 API Key" : "输入新 Key；同服务商留空保留", text: $apiKey)
+                                fieldLabel(accountToEdit == nil ? "API Key" : "API Key (leave blank to keep it for the same provider)")
+                                SecureField(AppLocalization.string(accountToEdit == nil ? "Paste API Key" : "Enter a new Key; leave blank to keep it for the same provider"), text: $apiKey)
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
                                     .textFieldStyle(WalletFieldStyle())
                                 if let accountToEdit, store.keyExists(for: accountToEdit) {
                                     Toggle(isOn: $removeExistingKey) {
                                         VStack(alignment: .leading, spacing: 3) {
-                                            Text("删除当前已保存的 Key").font(.system(size: 13, weight: .medium)).foregroundStyle(WalletColors.warning)
-                                            Text("留空时删除；切换服务商且留空也会自动删除。").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
+                                            Text("Delete the currently saved Key").font(.system(size: 13, weight: .medium)).foregroundStyle(WalletColors.warning)
+                                            Text("Deleted when left blank; also deleted automatically when switching providers and leaving it blank.").font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                                         }
                                     }
                                     .tint(WalletColors.warning)
                                 }
                                 Toggle(isOn: $monitoringEnabled) {
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text("实时数据").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
+                                        Text("Live data").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
                                         Text(monitoringDescription)
                                             .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                                     }
@@ -139,31 +139,31 @@ struct AddAccountView: View {
                             }
                         }
                         if selectedID == "deepseek" {
-                            Label("余额请求固定发送至 https://api.deepseek.com/user/balance，不会把密钥发往自定义主机。", systemImage: "lock.shield")
+                            Label("Balance requests are always sent to https://api.deepseek.com/user/balance; your key is never sent to a custom host.", systemImage: "lock.shield")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, 3)
                         }
                         if selectedID == "openrouter" {
-                            Label("仅读取此 Key 的额度与用量，固定请求 openrouter.ai 官方接口；不会将 Key 发送到自定义主机。", systemImage: "lock.shield")
+                            Label("Only this Key’s credits and usage are read, always through the official openrouter.ai endpoint; the Key is never sent to a custom host.", systemImage: "lock.shield")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, 3)
                         }
                         if selectedID == "siliconflow" {
-                            Label("手动刷新时仅读取官方 /v1/user/info；字段的币种／单位未在公开 Schema 中注明，因此只显示原始值。请求固定发往 api.siliconflow.com 或 api.siliconflow.cn。", systemImage: "lock.shield")
+                            Label("Manual refresh reads only the official /v1/user/info endpoint; the currency/unit of its fields is not specified in the public Schema, so raw values are shown. Requests are always sent to api.siliconflow.com or api.siliconflow.cn.", systemImage: "lock.shield")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, 3)
                         }
                         if selectedID == "together" {
-                            Label("Together Billing Usage 是 Beta、按组织开通的只读接口。它返回整个组织的当月 USD 用量，不是当前 Key／项目的用量；该组织任何项目的 Key 都可能读取组织汇总。数据可能延迟，且不会计入余额合计。仅在你开启“实时数据”并手动刷新时，才向 api.together.ai 官方主机发送 Key。", systemImage: "exclamationmark.shield")
+                            Label("Together Billing Usage is a Beta, organization-enabled read-only endpoint. It returns the entire organization’s USD usage for the current month, not the usage of the current Key/project; a Key from any project in that organization may read the organization-wide total. Data may be delayed and is not included in the balance total. The Key is sent to the official api.together.ai host only when you enable “Live data” and manually refresh.", systemImage: "exclamationmark.shield")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.warning)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, 3)
                         }
                         if selectedID == "fireworks" {
-                            Label("仅在手动刷新时，使用 API Key 向 api.fireworks.ai 的官方只读接口提交 SELF 查询，并按 UTC 日显示当前认证主体成本；这不是单 API Key 或整个组织成本。Account ID 是非秘密账户信息，API Key 仍只存入 Keychain。费用按接口返回的币种展示，不纳入余额合计。", systemImage: "lock.shield")
+                            Label("Only during a manual refresh, your API Key submits a SELF query to api.fireworks.ai’s official read-only endpoint, and costs for the currently authenticated principal are shown by UTC day; this is not the cost of a single API Key or the entire organization. Account ID is non-secret account information, while the API Key is still stored only in Keychain. Costs are shown in the currency returned by the endpoint and are not included in the balance total.", systemImage: "lock.shield")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.warning)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, 3)
@@ -172,55 +172,55 @@ struct AddAccountView: View {
                             Text(errorMessage).font(.system(size: 12)).foregroundStyle(.red)
                         }
                         Button(action: saveAccount) {
-                            Text(accountToEdit == nil ? "保存到账户" : "保存修改").font(.system(size: 16, weight: .semibold)).foregroundStyle(WalletColors.background)
+                            Text(AppLocalization.string(accountToEdit == nil ? "Save to account" : "Save changes")).font(.system(size: 16, weight: .semibold)).foregroundStyle(WalletColors.background)
                                 .frame(maxWidth: .infinity).padding(.vertical, 15)
                                 .background(WalletColors.accent, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                         }
                         .buttonStyle(.plain)
-                        Text("保存时不会测试密钥。实时数据只在你手动刷新时查询，并保存在本机。")
+                        Text("The key is not tested when saved. Live data is queried only when you manually refresh and is stored on this device.")
                             .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(20)
                 }
             }
-            .navigationTitle(accountToEdit == nil ? "添加 API 账户" : "编辑 API 账户")
+            .navigationTitle(AppLocalization.string(accountToEdit == nil ? "Add API account" : "Edit API account"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") { dismiss() }.foregroundStyle(WalletColors.muted)
+                    Button("Cancel") { dismiss() }.foregroundStyle(WalletColors.muted)
                 }
             }
             .onAppear {
                 if accountToEdit == nil { applyTemplate(defaultProviderID) }
             }
-            .alert("复制完成", isPresented: Binding(get: { copyMessage != nil }, set: { if !$0 { copyMessage = nil } })) {
-                Button("好", role: .cancel) { copyMessage = nil }
+            .alert("Copied", isPresented: Binding(get: { copyMessage != nil }, set: { if !$0 { copyMessage = nil } })) {
+                Button("OK", role: .cancel) { copyMessage = nil }
             } message: { Text(copyMessage ?? "") }
         }
     }
 
     private var monitoringDescription: String {
         if selectedID == "siliconflow" {
-            return "手动刷新时读取官方账户字段（不假定币种或单位）"
+            return AppLocalization.string("Reads official account fields on manual refresh (without assuming currency or unit)")
         }
         if selectedID == "together" {
-            return "默认关闭；开启后手动读取整个组织的 Beta 月用量（USD）"
+            return AppLocalization.string("Off by default; when enabled, manually reads the organization’s Beta monthly usage (USD)")
         }
         if selectedID == "fireworks" {
-            return "手动读取 SELF 当前认证主体近 30 个 UTC 日费用（币种按接口返回）"
+            return AppLocalization.string("Manually reads the current authenticated principal’s costs for the past 30 UTC days (currency as returned by the endpoint)")
         }
         if selectedTemplate?.supportsBalance == true {
-            return "手动刷新时查询官方余额并记录本地快照"
+            return AppLocalization.string("Checks the official balance and records a local snapshot on manual refresh")
         }
         if selectedTemplate?.supportsUsage == true {
-            return "手动刷新时读取官方 Key 剩余额度与日／周／月用量"
+            return AppLocalization.string("Reads the official Key’s remaining credits and daily/weekly/monthly usage on manual refresh")
         }
-        return "该服务商暂未接入官方只读查询，只保存 API Key"
+        return AppLocalization.string("This provider does not yet support official read-only queries; only the API Key is saved")
     }
 
     private func fieldLabel(_ value: String) -> some View {
-        Text(value).font(.system(size: 12, weight: .semibold)).foregroundStyle(WalletColors.muted)
+        Text(AppLocalization.string(value)).font(.system(size: 12, weight: .semibold)).foregroundStyle(WalletColors.muted)
     }
 
     private func applyTemplate(_ id: String) {
@@ -237,7 +237,7 @@ struct AddAccountView: View {
 
     private func smallAction(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol)
+            Label(AppLocalization.string(title), systemImage: symbol)
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(WalletColors.accent)
                 .padding(.horizontal, 9).padding(.vertical, 8)
@@ -251,42 +251,42 @@ struct AddAccountView: View {
             [[UTType.utf8PlainText.identifier: value]],
             options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)]
         )
-        copyMessage = "已复制\(label)。"
+        copyMessage = AppLocalization.format("Copied %@.", AppLocalization.string(label))
     }
 
     private func saveAccount() {
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanEndpoint = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanName.isEmpty else { errorMessage = "请填写服务商名称。"; return }
+        guard !cleanName.isEmpty else { errorMessage = AppLocalization.string("Enter a provider name."); return }
         guard let url = URL(string: cleanEndpoint),
               url.scheme?.lowercased() == "https",
               url.host != nil else {
-            errorMessage = "请输入有效的 HTTPS API Base URL。为保护密钥，不接受 HTTP 地址。"
+            errorMessage = AppLocalization.string("Enter a valid HTTPS API Base URL. HTTP URLs are not accepted to protect your key.")
             return
         }
         if selectedID == "deepseek", url.host?.lowercased() != "api.deepseek.com" {
-            errorMessage = "DeepSeek 余额同步只支持官方主机 api.deepseek.com。"
+            errorMessage = AppLocalization.string("DeepSeek balance sync supports only the official host api.deepseek.com.")
             return
         }
         if selectedID == "openrouter", url.host?.lowercased() != "openrouter.ai" {
-            errorMessage = "OpenRouter 用量查询只支持官方主机 openrouter.ai。"
+            errorMessage = AppLocalization.string("OpenRouter usage queries support only the official host openrouter.ai.")
             return
         }
         if selectedID == "siliconflow",
            !["api.siliconflow.com", "api.siliconflow.cn"].contains(url.host?.lowercased() ?? "") {
-            errorMessage = "SiliconFlow 用户信息查询只支持官方主机 api.siliconflow.com 或 api.siliconflow.cn。"
+            errorMessage = AppLocalization.string("SiliconFlow user information queries support only the official hosts api.siliconflow.com or api.siliconflow.cn.")
             return
         }
         if selectedID == "together", url.host?.lowercased() != "api.together.ai" {
-            errorMessage = "Together 组织用量查询只支持官方主机 api.together.ai。"
+            errorMessage = AppLocalization.string("Together organization usage queries support only the official host api.together.ai.")
             return
         }
         if selectedID == "fireworks", url.host?.lowercased() != "api.fireworks.ai" {
-            errorMessage = "Fireworks 用量查询只支持官方主机 api.fireworks.ai。"
+            errorMessage = AppLocalization.string("Fireworks usage queries support only the official host api.fireworks.ai.")
             return
         }
         if selectedID == "fireworks", fireworksAccountID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            errorMessage = "请填写 Fireworks Account ID；它不是 API Key。"
+            errorMessage = AppLocalization.string("Enter the Fireworks Account ID; it is not an API Key.")
             return
         }
         do {
@@ -317,7 +317,7 @@ struct AddAccountView: View {
             }
             dismiss()
         } catch {
-            errorMessage = "保存失败：\(error.localizedDescription)"
+            errorMessage = AppLocalization.format("Save failed: %@", error.localizedDescription)
         }
     }
 }
