@@ -453,7 +453,7 @@ private struct AccountListCard: View {
                             Circle().fill(statusColor).frame(width: 6, height: 6)
                             Text(AppLocalization.string(statusText)).font(.system(size: 10, weight: .medium)).foregroundStyle(statusColor)
                             Spacer()
-                            Text(AppLocalization.string(account.lastUpdated.map(WalletDateFormat.localDateTime) ?? "Not yet synced"))
+                            Text(AppLocalization.string(account.lastUpdated.map { WalletDateFormat.localDateTime($0) } ?? "Not yet synced"))
                                 .font(.system(size: 9)).foregroundStyle(WalletColors.muted).lineLimit(1)
                         }
                     }
@@ -648,7 +648,7 @@ private struct HomeAccountCard: View {
                     Divider().overlay(WalletColors.stroke).frame(height: 28)
                     metadataCell("Availability", value: availabilityText)
                     Divider().overlay(WalletColors.stroke).frame(height: 28)
-                    metadataCell("Last synced", value: account.lastUpdated.map(WalletDateFormat.localDateTime) ?? "Not synced")
+                    metadataCell("Last synced", value: account.lastUpdated.map { WalletDateFormat.localDateTime($0) } ?? "Not synced")
                 }
                 .padding(10)
                 .background(WalletColors.panelLight.opacity(0.75), in: RoundedRectangle(cornerRadius: 14))
