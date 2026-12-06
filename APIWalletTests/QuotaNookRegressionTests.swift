@@ -542,6 +542,81 @@ final class CurrencyBalanceRegressionTests: XCTestCase {
     }
 }
 
+final class OpenRouterEffectiveBudgetRegressionTests: XCTestCase {
+    func testEffectiveBudgetRemainingTakesPrecedenceEvenWhenScopeIsMissing() {
+        let metrics = makeMetrics(
+            limitRemaining: 8,
+            effectiveBudgetLimit: 20,
+            effectiveBudgetRemaining: 3.25
+        )
+
+        XCTAssertTrue(metrics.hasEffectiveBudget)
+        XCTAssertNil(metrics.effectiveBudgetScope)
+        XCTAssertEqual(metrics.preferredRemainingAmount, 3.25)
+    }
+
+    func testWhitespaceOnlyScopeAloneIsTreatedAsMissing() {
+        let metrics = makeMetrics(limitRemaining: 8, effectiveBudgetScope: " \t\n ")
+
+        XCTAssertNil(metrics.normalizedEffectiveBudgetScope)
+        XCTAssertFalse(metrics.hasEffectiveBudget)
+        XCTAssertEqual(metrics.preferredRemainingAmount, 8)
+    }
+
+    func testWhitespaceOnlyScopeDoesNotEnableKeyFallbackWhenEffectiveBudgetExists() {
+        let metrics = makeMetrics(
+            limitRemaining: 8,
+            effectiveBudgetScope: " \t ",
+            effectiveBudgetLimit: 20
+        )
+
+        XCTAssertNil(metrics.normalizedEffectiveBudgetScope)
+        XCTAssertTrue(metrics.hasEffectiveBudget)
+        XCTAssertNil(metrics.preferredRemainingAmount)
+    }
+
+    func testKeyRemainingIsUsedWhenNoEffectiveBudgetWasReturned() {
+        let metrics = makeMetrics(limitRemaining: 8)
+
+        XCTAssertFalse(metrics.hasEffectiveBudget)
+        XCTAssertEqual(metrics.preferredRemainingAmount, 8)
+    }
+
+    func testMissingEffectiveRemainingDoesNotFallBackToKeyRemaining() {
+        let metrics = makeMetrics(
+            limitRemaining: 8,
+            effectiveBudgetScope: "account",
+            effectiveBudgetLimit: 20
+        )
+
+        XCTAssertTrue(metrics.hasEffectiveBudget)
+        XCTAssertNil(metrics.preferredRemainingAmount)
+    }
+
+    private func makeMetrics(
+        limitRemaining: Double? = nil,
+        effectiveBudgetScope: String? = nil,
+        effectiveBudgetLimit: Double? = nil,
+        effectiveBudgetRemaining: Double? = nil
+    ) -> OpenRouterMetrics {
+        OpenRouterMetrics(
+            limit: 25,
+            limitRemaining: limitRemaining,
+            limitReset: "monthly",
+            effectiveBudgetScope: effectiveBudgetScope,
+            effectiveBudgetLimit: effectiveBudgetLimit,
+            effectiveBudgetRemaining: effectiveBudgetRemaining,
+            effectiveBudgetResetInterval: nil,
+            usage: 0,
+            usageDaily: 0,
+            usageWeekly: 0,
+            usageMonthly: 0,
+            freeModelDailyUsed: nil,
+            freeModelDailyLimit: nil
+        )
+    }
+}
+
 private final class RedirectingURLProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var requests: [URLRequest] = []
