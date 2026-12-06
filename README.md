@@ -4,6 +4,8 @@
 
 > **Project status:** Preview. The Xcode project currently declares version 0.8.0 (build 9).
 
+**Languages:** [English](README.md) · [简体中文](docs/zh-Hans/README.md)
+
 QuotaNook keeps provider credentials on the device and presents provider-reported data according to its source and scope. It is not a billing system and does not combine unlike balances, limits, and usage into a single account total.
 
 ## Features

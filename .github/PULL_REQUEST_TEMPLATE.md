@@ -2,6 +2,8 @@
 
 <!-- What does this change do, and why is it needed? -->
 
+**简体中文模板：** [查看模板](PULL_REQUEST_TEMPLATE/zh-Hans.md)
+
 ## Changes
 
 <!-- Summarize the main changes. -->
