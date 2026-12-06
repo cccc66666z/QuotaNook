@@ -251,6 +251,29 @@ final class ProviderModelSearchRegressionTests: XCTestCase {
         XCTAssertTrue(model.matchesSearchTerm("  "))
         XCTAssertFalse(model.matchesSearchTerm("nonexistent"))
     }
+
+    func testSearchAcrossThousandSyntheticModelsPreservesCaseAndWhitespaceBehavior() {
+        let catalogSize = 1_000
+        let matchingIndex = 537
+        let catalog = (0..<catalogSize).map { index in
+            let isMatch = index == matchingIndex
+            return ProviderModelRecord(
+                id: isMatch ? "vendor/IdNeedle537:latest" : "vendor/synthetic-model-\(index)",
+                displayName: isMatch ? "Synthetic NameNeedle 537" : "Synthetic Display \(index)",
+                description: isMatch ? "Contains DescriptionNeedle 537" : "Synthetic description \(index)",
+                isOfficiallyFree: false,
+                pricingText: isMatch ? "Input $0.4 / Output $1.2 PriceNeedle 537" : "Input $\(index) / Output $\(index) USD/token"
+            )
+        }
+        let expectedID = "vendor/IdNeedle537:latest"
+
+        XCTAssertEqual(catalog.count, catalogSize)
+        XCTAssertEqual(catalog.filter { $0.matchesSearchTerm("  nAmEnEeDlE  ") }.map(\.id), [expectedID])
+        XCTAssertEqual(catalog.filter { $0.matchesSearchTerm("\t iDnEeDlE537 \n") }.map(\.id), [expectedID])
+        XCTAssertEqual(catalog.filter { $0.matchesSearchTerm("  dEsCrIpTiOnNeEdLe  ") }.map(\.id), [expectedID])
+        XCTAssertEqual(catalog.filter { $0.matchesSearchTerm(" pRiCeNeEdLe\t") }.map(\.id), [expectedID])
+        XCTAssertEqual(catalog.filter { $0.matchesSearchTerm(" \n\t ") }.count, catalogSize)
+    }
 }
 
 final class WalletStoreAccountEditingRegressionTests: XCTestCase {
