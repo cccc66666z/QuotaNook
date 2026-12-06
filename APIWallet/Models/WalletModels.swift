@@ -113,6 +113,14 @@ struct OpenRouterMetrics: Codable, Equatable {
     var freeModelDailyUsed: Int?
     var freeModelDailyLimit: Int?
     var fetchedAt: Date = Date()
+
+    var hasEffectiveBudget: Bool {
+        effectiveBudgetScope != nil || effectiveBudgetLimit != nil || effectiveBudgetRemaining != nil || effectiveBudgetResetInterval != nil
+    }
+
+    var preferredRemainingAmount: Double? {
+        hasEffectiveBudget ? effectiveBudgetRemaining : limitRemaining
+    }
 }
 
 /// SiliconFlow /v1/user/info exposes these raw values, but its public schema does not declare a currency or unit.
