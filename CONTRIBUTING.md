@@ -2,6 +2,8 @@
 
 Thank you for your interest in improving QuotaNook. Use GitHub issues to report bugs or suggest features, and pull requests to propose changes.
 
+**Languages:** English · [简体中文](docs/zh-Hans/CONTRIBUTING.md)
+
 ## Issues
 
 Before opening an issue, check whether it has already been reported or discussed. Use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.yml) for reproducible problems and the [feature request template](.github/ISSUE_TEMPLATE/feature_request.yml) for ideas.
