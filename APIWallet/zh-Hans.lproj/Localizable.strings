@@ -80,6 +80,7 @@
 "Billing charges are not read" = "不读取账单消费";
 "Billing period" = "账期";
 "Billing spend is not read" = "不读取账单消费";
+"Budget applies to this API Key" = "预算适用于此 API Key";
 "By Currency" = "按币种分列";
 "By UTC Day" = "按 UTC 日";
 "By UTC day" = "按 UTC 日";
