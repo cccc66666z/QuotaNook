@@ -1,0 +1,240 @@
+name: Unsigned iOS Device IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-unsigned-ipa:
+    name: Archive, verify, and package unsigned iOS IPA
+    runs-on: macos-latest
+    timeout-minutes: 60
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build and verify unsigned device IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "This workflow may only publish an artifact from main." >&2
+            exit 1
+          fi
+
+          output_dir="BuildArtifacts/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          archive_path="$RUNNER_TEMP/QuotaNook-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.xcarchive"
+          settings_path="$RUNNER_TEMP/QuotaNook-build-settings-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
+          archive_log="$RUNNER_TEMP/QuotaNook-archive-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.log"
+          manifest_path="$output_dir/manifest.json"
+
+          if [[ -e "$output_dir" || -e "$archive_path" || -e "$settings_path" || -e "$archive_log" ]]; then
+            echo "Refusing to overwrite an existing build output." >&2
+            exit 1
+          fi
+          mkdir -p "$output_dir"
+
+          xcodebuild \
+            -project APIWallet.xcodeproj \
+            -scheme APIWallet \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -showBuildSettings \
+            -json > "$settings_path"
+
+          python3 - "$settings_path" "$manifest_path" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          settings_json, manifest_path = map(Path, sys.argv[1:])
+          targets = json.loads(settings_json.read_text())
+          matches = [item for item in targets if item.get("target") == "APIWallet"]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one APIWallet build-settings entry, found {len(matches)}")
+          settings = matches[0].get("buildSettings", {})
+          keys = {
+              "PRODUCT_BUNDLE_IDENTIFIER": "bundle_identifier",
+              "MARKETING_VERSION": "version",
+              "CURRENT_PROJECT_VERSION": "build",
+              "IPHONEOS_DEPLOYMENT_TARGET": "minimum_ios",
+          }
+          values = {out: settings.get(key, "").strip() for key, out in keys.items()}
+          missing = [key for key, out in keys.items() if not values[out]]
+          if missing:
+              raise SystemExit("Missing build settings: " + ", ".join(missing))
+          if values["bundle_identifier"] != "com.cue.apiwallet":
+              raise SystemExit(f"Unexpected Bundle ID: {values['bundle_identifier']}")
+          supported = settings.get("SUPPORTED_PLATFORMS", "").split()
+          if "iphoneos" not in supported:
+              raise SystemExit(f"APIWallet does not support iPhoneOS: {supported}")
+
+          manifest = {
+              "repository": "cccc66666z/QuotaNook",
+              "source_commit": os.environ["GITHUB_SHA"],
+              "source_ref": os.environ["GITHUB_REF"],
+              "scheme": "APIWallet",
+              "configuration": "Release",
+              **values,
+          }
+          manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+          PY
+
+          set +e
+          xcodebuild \
+            -project APIWallet.xcodeproj \
+            -scheme APIWallet \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$archive_path" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= \
+            archive > "$archive_log" 2>&1
+          archive_status=$?
+          set -e
+          if [[ "$archive_status" -ne 0 ]]; then
+            echo "Unsigned iOS device archive failed; refusing to create or upload an IPA." >&2
+            tail -n 200 "$archive_log" >&2
+            exit "$archive_status"
+          fi
+
+          app_path="$archive_path/Products/Applications/APIWallet.app"
+          if [[ ! -d "$app_path" || ! -f "$app_path/Info.plist" ]]; then
+            echo "The archive did not contain the expected APIWallet.app device payload." >&2
+            exit 1
+          fi
+
+          signing_markers="$(find "$app_path" \( -name _CodeSignature -o -name embedded.mobileprovision \) -print)"
+          if [[ -n "$signing_markers" ]]; then
+            printf 'Unexpected signing material found:\n%s\n' "$signing_markers" >&2
+            exit 1
+          fi
+
+          set +e
+          /usr/bin/codesign --display --verbose=2 "$app_path" > "$RUNNER_TEMP/QuotaNook-codesign-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.txt" 2>&1
+          codesign_status=$?
+          set -e
+          codesign_report="$RUNNER_TEMP/QuotaNook-codesign-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.txt"
+          if [[ "$codesign_status" -eq 0 ]] || ! grep -Fq 'code object is not signed at all' "$codesign_report"; then
+            cat "$codesign_report" >&2
+            echo "Could not positively verify that the app is unsigned; refusing to upload." >&2
+            exit 1
+          fi
+
+          executable_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app_path/Info.plist")"
+          executable_path="$app_path/$executable_name"
+          if [[ ! -x "$executable_path" ]]; then
+            echo "The archived app executable is missing or not executable." >&2
+            exit 1
+          fi
+          vtool_report="$(xcrun vtool -show-build "$executable_path")"
+          if ! grep -Eq '^[[:space:]]*platform IOS$' <<< "$vtool_report" || grep -Eq '^[[:space:]]*platform IOSSIMULATOR$' <<< "$vtool_report"; then
+            printf 'Expected an iOS device binary; got:\n%s\n' "$vtool_report" >&2
+            exit 1
+          fi
+
+          package_root="$RUNNER_TEMP/QuotaNook-Payload-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          package_app="$package_root/Payload/APIWallet.app"
+          ipa_path="$output_dir/QuotaNook.ipa"
+          if [[ -e "$package_root" || -e "$ipa_path" ]]; then
+            echo "Refusing to overwrite an existing package output." >&2
+            exit 1
+          fi
+          mkdir -p "$package_root/Payload"
+          /usr/bin/ditto "$app_path" "$package_app"
+          (
+            cd "$package_root"
+            /usr/bin/ditto -c -k --norsrc --keepParent Payload "$GITHUB_WORKSPACE/$ipa_path"
+          )
+
+          /usr/bin/unzip -t "$ipa_path"
+          ipa_entries="$(/usr/bin/unzip -Z1 "$ipa_path")"
+          if ! grep -Fxq 'Payload/APIWallet.app/Info.plist' <<< "$ipa_entries"; then
+            echo "IPA is missing Payload/APIWallet.app/Info.plist." >&2
+            exit 1
+          fi
+          if grep -Eq '(^|/)_CodeSignature(/|$)|(^|/)embedded\.mobileprovision$' <<< "$ipa_entries"; then
+            echo "IPA contains a code signature directory or provisioning profile." >&2
+            exit 1
+          fi
+
+          packaged_info="$RUNNER_TEMP/QuotaNook-packaged-Info-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.plist"
+          /usr/bin/unzip -p "$ipa_path" Payload/APIWallet.app/Info.plist > "$packaged_info"
+          python3 - "$packaged_info" "$manifest_path" <<'PY'
+          import json
+          import plistlib
+          import sys
+          from pathlib import Path
+
+          info_path, manifest_path = map(Path, sys.argv[1:])
+          with info_path.open("rb") as stream:
+              info = plistlib.load(stream)
+          manifest = json.loads(manifest_path.read_text())
+          actual = {
+              "bundle_identifier": info.get("CFBundleIdentifier"),
+              "version": info.get("CFBundleShortVersionString"),
+              "build": info.get("CFBundleVersion"),
+          }
+          for key, value in actual.items():
+              if value != manifest[key]:
+                  raise SystemExit(f"Packaged {key} mismatch: expected {manifest[key]!r}, got {value!r}")
+          PY
+
+          ipa_sha256="$(shasum -a 256 "$ipa_path" | awk '{print $1}')"
+          ipa_size_bytes="$(stat -f '%z' "$ipa_path")"
+          (
+            cd "$output_dir"
+            shasum -a 256 QuotaNook.ipa > SHA256SUMS
+          )
+
+          python3 - "$manifest_path" "$ipa_sha256" "$ipa_size_bytes" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          manifest_path = Path(sys.argv[1])
+          manifest = json.loads(manifest_path.read_text())
+          manifest.update({
+              "artifact_file": "QuotaNook.ipa",
+              "sha256": sys.argv[2],
+              "size_bytes": int(sys.argv[3]),
+              "device_platform": "iOS",
+              "code_signature": "absent; confirmed by codesign inspection and archive/IPA contents",
+              "provisioning_profile": "absent; confirmed in archive and IPA contents",
+              "ipa_payload": "Payload/APIWallet.app",
+              "archive_method": "xcodebuild archive with CODE_SIGNING_ALLOWED=NO; IPA assembled directly from the archive app",
+          })
+          manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+          verification = [
+              "QuotaNook unsigned iOS device IPA verification",
+              f"Repository: {manifest['repository']}",
+              f"Source commit: {manifest['source_commit']}",
+              f"Scheme/configuration: {manifest['scheme']} / {manifest['configuration']}",
+              f"Bundle ID: {manifest['bundle_identifier']}",
+              f"Version/build: {manifest['version']} ({manifest['build']})",
+              f"Minimum iOS: {manifest['minimum_ios']}",
+              f"Device platform: {manifest['device_platform']}",
+              f"IPA payload: {manifest['ipa_payload']}",
+              f"IPA size (bytes): {manifest['size_bytes']}",
+              f"SHA-256: {manifest['sha256']}",
+              "Code signature: absent (codesign inspection passed)",
+              "Provisioning profile: absent",
+              "Artifact retention: 90 days",
+              "Signing: none; the owner must self-sign before device installation",
+          ]
+          manifest_path.with_name("verification.txt").write_text("\n".join(verification) + "\n")
+          PY
+
+      - name: Upload verified unsigned IPA
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: QuotaNook-unsigned-ipa-${{ github.run_id }}-${{ github.run_attempt }}
+          path: BuildArtifacts/${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
