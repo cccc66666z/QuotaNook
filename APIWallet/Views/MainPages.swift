@@ -13,6 +13,9 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 20) {
                 pageHeader
                 balanceSummary
+                if !openRouterAccounts.isEmpty {
+                    keyBudgetSummary
+                }
                 overviewStats
                 accountEntry
                 Text("Only official data from enabled accounts is read; balances and usage are shown separately.")
@@ -29,6 +32,76 @@ struct HomeView: View {
         .alert("QuotaNook", isPresented: $isShowingAlert) {
             Button("OK", role: .cancel) { alertMessage = nil }
         } message: { Text(alertMessage ?? "") }
+    }
+
+    private var openRouterAccounts: [ProviderAccount] {
+        store.accounts.filter(\.isOpenRouterAccount)
+    }
+
+    private var keyBudgetSummary: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeading(title: "Effective Budget Remaining", trailing: "Key · USD", trailingIsLocalized: false)
+            WalletCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(openRouterAccounts) { account in
+                        keyBudgetRow(for: account)
+                        if account.id != openRouterAccounts.last?.id {
+                            Divider().overlay(WalletColors.stroke.opacity(0.8)).padding(.vertical, 13)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func keyBudgetRow(for account: ProviderAccount) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(account.name)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(WalletColors.primaryText)
+                    .lineLimit(1)
+                if let metrics = account.openRouterMetrics {
+                    Text(metrics.normalizedEffectiveBudgetScope.map { AppLocalization.format("Official scope: %@", $0) } ?? AppLocalization.string("Official scope not returned"))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(WalletColors.muted)
+                        .lineLimit(1)
+                }
+                HStack(spacing: 5) {
+                    Circle().fill(keyBudgetStatusColor(for: account)).frame(width: 5, height: 5)
+                    Text(AppLocalization.string(keyBudgetStatus(for: account)))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(keyBudgetStatusColor(for: account))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Group {
+                if let remaining = account.openRouterMetrics?.effectiveBudgetRemaining {
+                    Text(remaining, format: .currency(code: "USD"))
+                } else {
+                    Text("—")
+                }
+            }
+            .font(.system(size: 18, weight: .semibold, design: .rounded))
+            .foregroundStyle(WalletColors.primaryText)
+            .lineLimit(1)
+            .minimumScaleFactor(0.78)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func keyBudgetStatus(for account: ProviderAccount) -> String {
+        if !account.monitoringEnabled { return "Stored only" }
+        if account.lastSyncError != nil { return "Read failed" }
+        return account.openRouterMetrics == nil || account.lastUpdated == nil ? "Not synced" : "Synced"
+    }
+
+    private func keyBudgetStatusColor(for account: ProviderAccount) -> Color {
+        if !account.monitoringEnabled { return WalletColors.muted }
+        if account.lastSyncError != nil { return WalletColors.warning }
+        return account.openRouterMetrics == nil || account.lastUpdated == nil ? WalletColors.accent : WalletColors.mint
     }
 
     private var overviewStats: some View {
