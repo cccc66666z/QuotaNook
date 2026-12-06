@@ -508,7 +508,11 @@ final class CurrencyBalanceRegressionTests: XCTestCase {
 
         try await MainActor.run {
             let account = try XCTUnwrap(store.accounts.first)
-            XCTAssertEqual(refreshMessage, AppLocalization.format("Live accounts refreshed: %@", "1"))
+            XCTAssertEqual(
+                refreshMessage,
+                AppLocalization.format("Live accounts refreshed: %@", "1")
+                    + AppLocalization.string("Refresh summary period")
+            )
             XCTAssertEqual(account.balanceInfos.map(\.currency), ["CNY", "USD"])
             XCTAssertEqual(account.primaryBalance?.currency, "USD")
             XCTAssertEqual(account.balanceSnapshots.count, 1)
@@ -643,6 +647,18 @@ final class AppLocalizationRegressionTests: XCTestCase {
             AppLocalization.format("Showing %@ of %@", language: "zh-Hans", arguments: ["2", "9"]),
             "显示 2 / 9 个"
         )
+    }
+
+    func testRefreshSummaryPunctuationIsLocalized() {
+        let englishSummary = AppLocalization.format("Live accounts refreshed: %@", language: "en", arguments: ["2"])
+            + AppLocalization.string("Refresh summary period", language: "en")
+        XCTAssertEqual(englishSummary, "Live accounts refreshed: 2.")
+        XCTAssertEqual(AppLocalization.string("Refresh summary separator", language: "en"), "; ")
+
+        let simplifiedChineseSummary = AppLocalization.format("Live accounts refreshed: %@", language: "zh-Hans", arguments: ["2"])
+            + AppLocalization.string("Refresh summary period", language: "zh-Hans")
+        XCTAssertEqual(simplifiedChineseSummary, "已刷新实时账户：2 个。")
+        XCTAssertEqual(AppLocalization.string("Refresh summary separator", language: "zh-Hans"), "；")
     }
 
     func testTabsKeepStableIdentifiersAndLocalizeTitles() {

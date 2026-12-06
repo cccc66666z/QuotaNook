@@ -390,8 +390,8 @@
 "Refresh" = "Refresh";
 "Refresh Official Model Catalog" = "Refresh Official Model Catalog";
 "Refresh official model catalog" = "Refresh official model catalog";
-"Refresh summary period" = "Refresh summary period";
-"Refresh summary separator" = "Refresh summary separator";
+"Refresh summary period" = ".";
+"Refresh summary separator" = "; ";
 "Refreshed \\(succeeded) live accounts" = "Refreshed \\(succeeded) live accounts";
 "Refreshing" = "Refreshing";
 "Register / Manage Key" = "Register / Manage Key";
