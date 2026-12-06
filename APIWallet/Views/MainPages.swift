@@ -506,12 +506,17 @@ private struct AccountListCard: View {
         WalletCard {
             HStack(spacing: 10) {
                 NavigationLink(value: account.id) {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 11) {
                             ProviderBadge(name: account.name, providerID: account.providerIconID, size: 40)
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(account.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                                Text(account.baseURL).font(.system(size: 10)).foregroundStyle(WalletColors.muted).lineLimit(1)
+                                    .lineLimit(1).minimumScaleFactor(0.78)
+                                HStack(spacing: 6) {
+                                    Circle().fill(statusColor).frame(width: 6, height: 6)
+                                    Text(AppLocalization.string(statusText)).font(.system(size: 10, weight: .medium)).foregroundStyle(statusColor)
+                                        .lineLimit(1)
+                                }
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.muted)
@@ -521,13 +526,6 @@ private struct AccountListCard: View {
                             Spacer(minLength: 4)
                             Text(AppLocalization.string(metricValue)).font(.system(size: 15, weight: .semibold, design: .rounded))
                                 .foregroundStyle(WalletColors.primaryText).lineLimit(1).minimumScaleFactor(0.72)
-                        }
-                        HStack(spacing: 6) {
-                            Circle().fill(statusColor).frame(width: 6, height: 6)
-                            Text(AppLocalization.string(statusText)).font(.system(size: 10, weight: .medium)).foregroundStyle(statusColor)
-                            Spacer()
-                            Text(AppLocalization.string(account.lastUpdated.map { WalletDateFormat.localDateTime($0) } ?? "Not yet synced"))
-                                .font(.system(size: 9)).foregroundStyle(WalletColors.muted).lineLimit(1)
                         }
                     }
                     .contentShape(Rectangle())
