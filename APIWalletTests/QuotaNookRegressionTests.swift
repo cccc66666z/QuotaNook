@@ -621,6 +621,32 @@ final class OpenRouterEffectiveBudgetRegressionTests: XCTestCase {
     }
 }
 
+final class HomeBudgetScopeDisplayStateRegressionTests: XCTestCase {
+    func testKeyLimitMapsToItsDedicatedDisplayState() {
+        XCTAssertEqual(HomeBudgetScopeDisplayState(scope: "key_limit"), .keyLimit)
+    }
+
+    func testMissingAndWhitespaceScopesUseTheNotReturnedState() {
+        XCTAssertEqual(HomeBudgetScopeDisplayState(scope: nil), .notReturned)
+        XCTAssertEqual(HomeBudgetScopeDisplayState(scope: " \t\n "), .notReturned)
+    }
+
+    func testUnknownScopeIsHiddenInsteadOfExposingItsRawValue() {
+        XCTAssertEqual(HomeBudgetScopeDisplayState(scope: "account"), .hidden)
+    }
+
+    func testKeyLimitCopyIsLocalizedInEnglishAndSimplifiedChinese() {
+        XCTAssertEqual(
+            AppLocalization.string("Budget applies to this API Key", language: "en"),
+            "Budget applies to this API Key"
+        )
+        XCTAssertEqual(
+            AppLocalization.string("Budget applies to this API Key", language: "zh-Hans"),
+            "预算适用于此 API Key"
+        )
+    }
+}
+
 final class AppLocalizationRegressionTests: XCTestCase {
     func testEnglishAndSimplifiedChineseResourcesResolve() {
         XCTAssertEqual(AppLocalization.string("Overview", language: "en"), "Overview")

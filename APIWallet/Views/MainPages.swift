@@ -12,12 +12,19 @@ struct HomeView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 20) {
                 pageHeader
-                balanceSummary
-                if !openRouterAccounts.isEmpty {
-                    keyBudgetSummary
+                SectionHeading(title: "Account Overview")
+                if store.accounts.isEmpty {
+                    WalletCard {
+                        Text(AppLocalization.string("No API accounts yet"))
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(WalletColors.muted)
+                    }
+                } else {
+                    ForEach(store.accounts) { account in
+                        HomeAccountSnapshotCard(account: account, hasKey: store.keyExists(for: account))
+                    }
                 }
-                overviewStats
-                accountEntry
+                readStatus
                 Text("Only official data from enabled accounts is read; balances and usage are shown separately.")
                     .font(.footnote)
                     .foregroundStyle(WalletColors.muted)
@@ -32,124 +39,6 @@ struct HomeView: View {
         .alert("QuotaNook", isPresented: $isShowingAlert) {
             Button("OK", role: .cancel) { alertMessage = nil }
         } message: { Text(alertMessage ?? "") }
-    }
-
-    private var openRouterAccounts: [ProviderAccount] {
-        store.accounts.filter(\.isOpenRouterAccount)
-    }
-
-    private var keyBudgetSummary: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeading(title: "Effective Budget Remaining", trailing: "Key · USD", trailingIsLocalized: false)
-            WalletCard {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(openRouterAccounts) { account in
-                        keyBudgetRow(for: account)
-                        if account.id != openRouterAccounts.last?.id {
-                            Divider().overlay(WalletColors.stroke.opacity(0.8)).padding(.vertical, 13)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func keyBudgetRow(for account: ProviderAccount) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(account.name)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(WalletColors.primaryText)
-                    .lineLimit(1)
-                if let metrics = account.openRouterMetrics {
-                    Text(metrics.normalizedEffectiveBudgetScope.map { AppLocalization.format("Official scope: %@", $0) } ?? AppLocalization.string("Official scope not returned"))
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(WalletColors.muted)
-                        .lineLimit(1)
-                }
-                HStack(spacing: 5) {
-                    Circle().fill(keyBudgetStatusColor(for: account)).frame(width: 5, height: 5)
-                    Text(AppLocalization.string(keyBudgetStatus(for: account)))
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(keyBudgetStatusColor(for: account))
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Group {
-                if let remaining = account.openRouterMetrics?.effectiveBudgetRemaining {
-                    Text(remaining, format: .currency(code: "USD"))
-                } else {
-                    Text("—")
-                }
-            }
-            .font(.system(size: 18, weight: .semibold, design: .rounded))
-            .foregroundStyle(WalletColors.primaryText)
-            .lineLimit(1)
-            .minimumScaleFactor(0.78)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func keyBudgetStatus(for account: ProviderAccount) -> String {
-        if !account.monitoringEnabled { return "Stored only" }
-        if account.lastSyncError != nil { return "Read failed" }
-        return account.openRouterMetrics == nil || account.lastUpdated == nil ? "Not synced" : "Synced"
-    }
-
-    private func keyBudgetStatusColor(for account: ProviderAccount) -> Color {
-        if !account.monitoringEnabled { return WalletColors.muted }
-        if account.lastSyncError != nil { return WalletColors.warning }
-        return account.openRouterMetrics == nil || account.lastUpdated == nil ? WalletColors.accent : WalletColors.mint
-    }
-
-    private var overviewStats: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeading(title: "Account Overview", trailing: AppLocalization.format("Accounts: %@", String(store.accounts.count)))
-            WalletCard {
-                HStack(spacing: 0) {
-                    summaryMetric(title: "Accounts", value: "\(store.accounts.count)", symbol: "key.horizontal")
-                    Divider().overlay(WalletColors.stroke).frame(height: 38).padding(.horizontal, 12)
-                    summaryMetric(title: "Reading enabled", value: "\(store.accounts.filter(\.monitoringEnabled).count)", symbol: "arrow.triangle.2.circlepath")
-                    Divider().overlay(WalletColors.stroke).frame(height: 38).padding(.horizontal, 12)
-                    summaryMetric(title: "Synced", value: "\(store.accounts.filter { $0.lastUpdated != nil }.count)", symbol: "checkmark.circle")
-                }
-            }
-        }
-    }
-
-    private func summaryMetric(title: String, value: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(WalletColors.accent)
-            Text(value).font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
-            Text(AppLocalization.string(title)).font(.system(size: 10, weight: .medium)).foregroundStyle(WalletColors.muted).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var accountEntry: some View {
-        Button { store.selectedTab = .accounts } label: {
-            HStack(spacing: 12) {
-                Image(systemName: store.accounts.isEmpty ? "plus" : "square.stack.3d.up")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(WalletColors.accent)
-                    .frame(width: 38, height: 38)
-                    .background(WalletColors.panelLight, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(AppLocalization.string(store.accounts.isEmpty ? "Add your first API account" : "Manage API accounts"))
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                    Text(AppLocalization.string(store.accounts.isEmpty ? "Save a key and choose a provider on the Accounts page" : "View account status, key, and per-account usage"))
-                        .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
-                }
-                Spacer(minLength: 4)
-                Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(WalletColors.muted)
-            }
-            .padding(14)
-            .walletGlass(cornerRadius: 19, tintOpacity: 0.56)
-            .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-        }
-        .buttonStyle(.plain)
     }
 
     private var pageHeader: some View {
@@ -194,58 +83,134 @@ struct HomeView: View {
         isShowingAlert = alertMessage != nil
     }
 
-    private var balanceSummary: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Official account balances").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText.opacity(0.82))
-                Spacer()
-                Text("Separate by currency").font(.system(size: 11, weight: .semibold)).foregroundStyle(WalletColors.primaryText.opacity(0.84))
-                    .padding(.horizontal, 12).padding(.vertical, 6).background(WalletColors.primaryText.opacity(0.10), in: Capsule())
-            }
-            if store.currencyBalanceTotals.isEmpty {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("No official balance data yet")
-                        .font(.system(size: 21, weight: .semibold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
-                    Text("Not returned does not mean the balance is 0; see the account card for key limits.")
-                        .font(.footnote).foregroundStyle(WalletColors.primaryText.opacity(0.72))
-                }
-                .padding(.top, 13)
-            } else {
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 12) {
-                    ForEach(store.currencyBalanceTotals) { total in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(total.currency).font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
-                            Text(total.formattedAmount)
-                                .font(.system(.title3, design: .rounded, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                                .lineLimit(1).minimumScaleFactor(0.78)
-                        }
+    private var readStatus: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.triangle.2.circlepath")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(WalletColors.accent)
+            Text(AppLocalization.string("Reading enabled"))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(WalletColors.muted)
+            Spacer()
+            Text(String(store.accounts.filter(\.monitoringEnabled).count))
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(WalletColors.primaryText)
+        }
+        .padding(.horizontal, 3)
+    }
+
+}
+
+enum HomeBudgetScopeDisplayState: Equatable {
+    case keyLimit
+    case notReturned
+    case hidden
+
+    init(scope: String?) {
+        guard let scope = scope?.trimmingCharacters(in: .whitespacesAndNewlines), !scope.isEmpty else {
+            self = .notReturned
+            return
+        }
+        self = scope == "key_limit" ? .keyLimit : .hidden
+    }
+}
+
+private struct HomeAccountSnapshotCard: View {
+    let account: ProviderAccount
+    let hasKey: Bool
+
+    private var statusText: String {
+        if !hasKey { return "No key" }
+        if !account.monitoringEnabled { return "Stored only" }
+        if account.lastSyncError != nil { return "Read failed" }
+        if account.isOpenRouterAccount && account.openRouterMetrics == nil { return "Not synced" }
+        return account.lastUpdated == nil ? "Awaiting refresh" : "Synced"
+    }
+
+    private var statusColor: Color {
+        if !hasKey || !account.monitoringEnabled { return WalletColors.muted }
+        if account.lastSyncError != nil { return WalletColors.warning }
+        if account.isOpenRouterAccount && account.openRouterMetrics == nil { return WalletColors.accent }
+        return account.lastUpdated == nil ? WalletColors.accent : WalletColors.mint
+    }
+
+    var body: some View {
+        WalletCard {
+            VStack(alignment: .leading, spacing: 13) {
+                HStack(spacing: 11) {
+                    ProviderBadge(name: account.name, providerID: account.providerIconID, size: 38)
+                    Text(account.name)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(WalletColors.primaryText)
+                        .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(AppLocalization.string(statusText))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(statusColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(WalletColors.panelLight, in: Capsule())
+                }
+
+                if account.isDeepSeekAccount {
+                    Divider().overlay(WalletColors.stroke)
+                    if account.balanceInfos.isEmpty {
+                        Text(AppLocalization.string("Not synced"))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(WalletColors.muted)
+                    } else {
+                        ForEach(account.balanceInfos) { balance in
+                            HStack {
+                                Text(balance.currency.uppercased())
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(WalletColors.accent)
+                                Spacer()
+                                Text(balance.formattedTotal)
+                                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(WalletColors.primaryText)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.78)
+                            }
+                        }
                     }
-                }
-                .padding(.top, 14)
-            }
-            Text("Only balances returned by the official API are totaled and shown in their original currencies without conversion; key limits, organization usage, and fields with unknown units are shown separately.")
-                .font(.footnote).foregroundStyle(WalletColors.primaryText.opacity(0.66))
-                .fixedSize(horizontal: false, vertical: true).lineSpacing(2).padding(.top, 8)
-            Rectangle().fill(WalletColors.primaryText.opacity(0.12)).frame(height: 1).padding(.vertical, 16)
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Updated accounts").font(.system(size: 12)).foregroundStyle(WalletColors.primaryText.opacity(0.68))
-                    Text("\(store.accounts.filter { $0.lastUpdated != nil }.count) / \(store.accounts.count)")
-                        .font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 4) {
-                    Label(AppLocalization.string(store.isRefreshing ? "Reading" : "Read manually"), systemImage: store.isRefreshing ? "arrow.triangle.2.circlepath" : "checkmark.arrow.trianglehead.counterclockwise")
-                        .font(.system(size: 11)).foregroundStyle(WalletColors.accent)
-                    Text("Billing spend is not read").font(.system(size: 10)).foregroundStyle(WalletColors.primaryText.opacity(0.66))
+                } else if account.isOpenRouterAccount {
+                    Divider().overlay(WalletColors.stroke)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(AppLocalization.string("Remaining effective budget"))
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(WalletColors.muted)
+                        Spacer(minLength: 8)
+                        if let remaining = account.openRouterMetrics?.effectiveBudgetRemaining {
+                            Text(remaining, format: .currency(code: "USD"))
+                                .font(.system(size: 18, weight: .semibold, design: .rounded))
+                                .foregroundStyle(WalletColors.primaryText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.78)
+                        } else {
+                            Text("—")
+                                .font(.system(size: 18, weight: .semibold, design: .rounded))
+                                .foregroundStyle(WalletColors.primaryText)
+                        }
+                    }
+                    if let metrics = account.openRouterMetrics {
+                        switch HomeBudgetScopeDisplayState(scope: metrics.effectiveBudgetScope) {
+                        case .keyLimit:
+                            Text(AppLocalization.string("Budget applies to this API Key"))
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(WalletColors.muted)
+                        case .notReturned:
+                            Text(AppLocalization.string("Official scope not returned"))
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(WalletColors.muted)
+                        case .hidden:
+                            EmptyView()
+                        }
+                    }
                 }
             }
         }
-        .padding(18)
-        .walletGlass(cornerRadius: 24, tintOpacity: 0.46)
+        .accessibilityElement(children: .contain)
     }
-
 }
 
 struct AccountsView: View {
@@ -461,32 +426,16 @@ private struct AccountListCard: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
 
-    private var metricTitle: String {
-        if account.isFireworksAccount { return "Past 30 days · SELF" }
-        if account.isOpenRouterAccount { return account.openRouterMetrics?.hasEffectiveBudget == true ? "Remaining effective budget" : "Remaining key limit" }
-        if account.isSiliconFlowAccount { return "totalBalance · Unit unknown" }
-        if account.isTogetherAIAccount { return "Organization usage this month" }
-        return "Current balance"
-    }
-
-    private var metricValue: String {
-        if account.isFireworksAccount {
-            guard let metrics = account.fireworksUsageMetrics else { return "Not synced" }
-            return metrics.dailyCosts.isEmpty ? "No cost records" : metrics.formattedTotalsByCurrency
+    private var providerName: String {
+        if let providerID = account.providerID?.lowercased(),
+           let provider = ProviderTemplate.presets.first(where: { $0.id == providerID }) {
+            return provider.name
         }
-        if account.isOpenRouterAccount {
-            guard let metrics = account.openRouterMetrics else { return "Not synced" }
-            return metrics.preferredRemainingAmount.map { money($0) } ?? (metrics.hasEffectiveBudget ? "—" : "No limit set")
+        if let host = URL(string: account.baseURL)?.host?.lowercased(),
+           let provider = ProviderTemplate.presets.first(where: { URL(string: $0.baseURL)?.host?.lowercased() == host }) {
+            return provider.name
         }
-        if account.isSiliconFlowAccount {
-            guard let value = account.siliconFlowMetrics?.totalBalance else { return "Not synced" }
-            return value.formatted(.number.precision(.fractionLength(0...6)))
-        }
-        if account.isTogetherAIAccount {
-            guard let value = account.togetherUsageMetrics?.totalCostUSD else { return "Not synced" }
-            return money(value)
-        }
-        return account.formattedBalance()
+        return URL(string: account.baseURL)?.host ?? AppLocalization.string("Provider")
     }
 
     private var statusText: String {
@@ -506,27 +455,30 @@ private struct AccountListCard: View {
         WalletCard {
             HStack(spacing: 10) {
                 NavigationLink(value: account.id) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 11) {
-                            ProviderBadge(name: account.name, providerID: account.providerIconID, size: 40)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(account.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                                    .lineLimit(1).minimumScaleFactor(0.78)
-                                HStack(spacing: 6) {
-                                    Circle().fill(statusColor).frame(width: 6, height: 6)
-                                    Text(AppLocalization.string(statusText)).font(.system(size: 10, weight: .medium)).foregroundStyle(statusColor)
-                                        .lineLimit(1)
-                                }
+                    HStack(spacing: 11) {
+                        ProviderBadge(name: account.name, providerID: account.providerIconID, size: 38)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(account.name)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(WalletColors.primaryText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.78)
+                            Text(providerName)
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(WalletColors.muted)
+                                .lineLimit(1)
+                            HStack(spacing: 6) {
+                                Circle().fill(statusColor).frame(width: 6, height: 6)
+                                Text(AppLocalization.string(statusText))
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(statusColor)
+                                    .lineLimit(1)
                             }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.muted)
                         }
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(AppLocalization.string(metricTitle)).font(.system(size: 10, weight: .medium)).foregroundStyle(WalletColors.muted)
-                            Spacer(minLength: 4)
-                            Text(AppLocalization.string(metricValue)).font(.system(size: 15, weight: .semibold, design: .rounded))
-                                .foregroundStyle(WalletColors.primaryText).lineLimit(1).minimumScaleFactor(0.72)
-                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(WalletColors.muted)
                     }
                     .contentShape(Rectangle())
                 }
@@ -545,14 +497,6 @@ private struct AccountListCard: View {
                 .accessibilityLabel("Manage account")
             }
         }
-    }
-
-    private func money(_ value: Double) -> String {
-        "US$\(value.formatted(.number.precision(.fractionLength(2))))"
-    }
-    private func money(_ value: Double?) -> String {
-        guard let value else { return "—" }
-        return money(value)
     }
 }
 
