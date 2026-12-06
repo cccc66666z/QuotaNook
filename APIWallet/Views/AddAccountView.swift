@@ -174,7 +174,7 @@ struct AddAccountView: View {
                         Button(action: saveAccount) {
                             Text(accountToEdit == nil ? "保存到账户" : "保存修改").font(.system(size: 16, weight: .semibold)).foregroundStyle(WalletColors.background)
                                 .frame(maxWidth: .infinity).padding(.vertical, 15)
-                                .background(WalletColors.accent, in: RoundedRectangle(cornerRadius: 15))
+                                .background(WalletColors.accent, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                         }
                         .buttonStyle(.plain)
                         Text("保存时不会测试密钥。实时数据只在你手动刷新时查询，并保存在本机。")
@@ -328,7 +328,7 @@ private struct WalletFieldStyle: TextFieldStyle {
             .font(.system(size: 14))
             .foregroundStyle(WalletColors.primaryText)
             .padding(13)
-            .background(WalletColors.background, in: RoundedRectangle(cornerRadius: 12))
+            .background(WalletColors.panelLight, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(WalletColors.stroke, lineWidth: 1))
     }
 }

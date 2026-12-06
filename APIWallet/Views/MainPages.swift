@@ -73,8 +73,7 @@ struct HomeView: View {
                 Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(WalletColors.muted)
             }
             .padding(14)
-            .background(WalletColors.panel, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(WalletColors.stroke.opacity(0.7), lineWidth: 1))
+            .walletGlass(cornerRadius: 19, tintOpacity: 0.56)
             .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -171,11 +170,7 @@ struct HomeView: View {
             }
         }
         .padding(18)
-        .background {
-            LinearGradient(colors: [WalletColors.accent.opacity(0.22), WalletColors.panel], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        }
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(WalletColors.stroke, lineWidth: 1))
+        .walletGlass(cornerRadius: 24, tintOpacity: 0.46)
     }
 
 }
@@ -858,8 +853,7 @@ struct ModelDirectoryView: View {
                         }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 12)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(WalletColors.stroke, lineWidth: 1))
+                    .walletGlass(cornerRadius: 15, tintOpacity: 0.64)
 
                     WalletCard {
                         VStack(alignment: .leading, spacing: 13) {
@@ -1041,8 +1035,7 @@ struct ModelDirectoryView: View {
             }
         }
         .padding(13)
-        .background(WalletColors.panel, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(WalletColors.stroke.opacity(0.7), lineWidth: 1))
+        .walletGlass(cornerRadius: 17, tintOpacity: 0.60)
     }
 
     @MainActor
