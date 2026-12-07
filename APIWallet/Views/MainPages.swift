@@ -115,6 +115,20 @@ enum HomeBudgetScopeDisplayState: Equatable {
     }
 }
 
+enum AccountDetailBudgetScopeDisplayState: Equatable {
+    case keyLimit
+    case notReturned
+    case hidden
+
+    init(scope: String?) {
+        guard let scope = scope?.trimmingCharacters(in: .whitespacesAndNewlines), !scope.isEmpty else {
+            self = .notReturned
+            return
+        }
+        self = scope == "key_limit" ? .keyLimit : .hidden
+    }
+}
+
 private struct HomeAccountSnapshotCard: View {
     let account: ProviderAccount
     let hasKey: Bool
@@ -1760,10 +1774,20 @@ private struct OpenRouterUsageSummary: View {
                     Text(AppLocalization.string(resetPeriodText))
                         .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                     if hasEffectiveBudget {
-                        Text(metrics.normalizedEffectiveBudgetScope.map { AppLocalization.format("Official scope: %@", $0) } ?? AppLocalization.string("Official scope not returned"))
-                            .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
-                            .multilineTextAlignment(.trailing)
-                            .fixedSize(horizontal: false, vertical: true)
+                        switch AccountDetailBudgetScopeDisplayState(scope: metrics.effectiveBudgetScope) {
+                        case .keyLimit:
+                            Text(AppLocalization.string("Budget applies to this API Key"))
+                                .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
+                                .multilineTextAlignment(.trailing)
+                                .fixedSize(horizontal: false, vertical: true)
+                        case .notReturned:
+                            Text(AppLocalization.string("Official scope not returned"))
+                                .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
+                                .multilineTextAlignment(.trailing)
+                                .fixedSize(horizontal: false, vertical: true)
+                        case .hidden:
+                            EmptyView()
+                        }
                     }
                 }
             }
