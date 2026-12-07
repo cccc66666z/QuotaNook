@@ -647,6 +647,22 @@ final class HomeBudgetScopeDisplayStateRegressionTests: XCTestCase {
     }
 }
 
+final class AccountDetailBudgetScopeDisplayStateRegressionTests: XCTestCase {
+    func testKeyLimitMapsToItsDedicatedDisplayState() {
+        XCTAssertEqual(AccountDetailBudgetScopeDisplayState(scope: "key_limit"), .keyLimit)
+        XCTAssertEqual(AccountDetailBudgetScopeDisplayState(scope: " key_limit "), .keyLimit)
+    }
+
+    func testMissingAndWhitespaceScopesUseTheNotReturnedState() {
+        XCTAssertEqual(AccountDetailBudgetScopeDisplayState(scope: nil), .notReturned)
+        XCTAssertEqual(AccountDetailBudgetScopeDisplayState(scope: " \t\n "), .notReturned)
+    }
+
+    func testUnknownScopeIsHiddenInsteadOfExposingItsRawValue() {
+        XCTAssertEqual(AccountDetailBudgetScopeDisplayState(scope: "account"), .hidden)
+    }
+}
+
 final class AppLocalizationRegressionTests: XCTestCase {
     func testEnglishAndSimplifiedChineseResourcesResolve() {
         XCTAssertEqual(AppLocalization.string("Overview", language: "en"), "Overview")
