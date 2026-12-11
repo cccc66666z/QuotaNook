@@ -124,6 +124,7 @@
 "Current authenticated subject · not a balance" = "Current authenticated subject · not a balance";
 "Current authenticated-subject costs; not the cost of a single API key or the entire organization. Costs are excluded from balance totals." = "Current authenticated-subject costs; not the cost of a single API key or the entire organization. Costs are excluded from balance totals.";
 "Current balance" = "Current balance";
+"Current effective budget scope: this API Key" = "Current effective budget scope: this API Key";
 "Custom endpoint" = "Custom endpoint";
 "Cycle: %@" = "Cycle: %@";
 "Cycle: \\(value)" = "Cycle: \\(value)";
@@ -158,6 +159,12 @@
 "Effective Budget" = "Effective Budget";
 "Effective Budget Remaining" = "Effective Budget Remaining";
 "Effective budget" = "Effective budget";
+"Effective budget cycle: %@" = "Effective budget cycle: %@";
+"Effective budget limit" = "Effective budget limit";
+"Effective budget reset period not provided" = "Effective budget reset period not provided";
+"Effective budget reset period: daily" = "Effective budget reset period: daily";
+"Effective budget reset period: monthly" = "Effective budget reset period: monthly";
+"Effective budget reset period: weekly" = "Effective budget reset period: weekly";
 "Enter Fireworks Account ID" = "Enter Fireworks Account ID";
 "Enter a new Key; leave blank to keep it for the same provider" = "Enter a new Key; leave blank to keep it for the same provider";
 "Enter a provider name." = "Enter a provider name.";
@@ -210,6 +217,12 @@
 "Key Limit" = "Key Limit";
 "Key Limit Remaining" = "Key Limit Remaining";
 "Key limit" = "Key limit";
+"Key limit cycle: %@" = "Key limit cycle: %@";
+"Limit for this Key" = "Limit for this Key";
+"Key limit reset period not provided" = "Key limit reset period not provided";
+"Key limit reset period: daily" = "Key limit reset period: daily";
+"Key limit reset period: monthly" = "Key limit reset period: monthly";
+"Key limit reset period: weekly" = "Key limit reset period: weekly";
 "Key management URL" = "Key management URL";
 "Key-Level Data" = "Key-Level Data";
 "Key-Level · Daily UTC Usage" = "Key-Level · Daily UTC Usage";
