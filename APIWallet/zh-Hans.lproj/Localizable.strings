@@ -124,6 +124,7 @@
 "Current authenticated subject · not a balance" = "当前认证主体 · 非余额";
 "Current authenticated-subject costs; not the cost of a single API key or the entire organization. Costs are excluded from balance totals." = "当前认证主体成本；不是单 API Key 或整个组织成本。费用不计入余额合计。";
 "Current balance" = "当前余额";
+"Current effective budget scope: this API Key" = "当前生效预算范围：此 API Key";
 "Custom endpoint" = "自定义端点";
 "Cycle: %@" = "周期：%@";
 "Cycle: \\(value)" = "周期：\\(value)";
@@ -158,6 +159,12 @@
 "Effective Budget" = "生效预算";
 "Effective Budget Remaining" = "生效预算余量";
 "Effective budget" = "生效预算";
+"Effective budget cycle: %@" = "生效预算周期：%@";
+"Effective budget limit" = "生效预算上限";
+"Effective budget reset period not provided" = "未提供生效预算重置周期";
+"Effective budget reset period: daily" = "生效预算重置周期：每日";
+"Effective budget reset period: monthly" = "生效预算重置周期：每月";
+"Effective budget reset period: weekly" = "生效预算重置周期：每周";
 "Enter Fireworks Account ID" = "输入 Fireworks Account ID";
 "Enter a new Key; leave blank to keep it for the same provider" = "输入新 Key；同服务商留空保留";
 "Enter a provider name." = "请填写服务商名称。";
@@ -210,6 +217,12 @@
 "Key Limit" = "Key 上限";
 "Key Limit Remaining" = "Key 额度余量";
 "Key limit" = "Key 上限";
+"Key limit cycle: %@" = "此 Key 限额周期：%@";
+"Limit for this Key" = "此 Key 限额上限";
+"Key limit reset period not provided" = "未提供此 Key 限额重置周期";
+"Key limit reset period: daily" = "此 Key 限额重置周期：每日";
+"Key limit reset period: monthly" = "此 Key 限额重置周期：每月";
+"Key limit reset period: weekly" = "此 Key 限额重置周期：每周";
 "Key management URL" = "Key 管理网址";
 "Key-Level Data" = "Key 级数据";
 "Key-Level · Daily UTC Usage" = "Key 级 · UTC 日用量观测";

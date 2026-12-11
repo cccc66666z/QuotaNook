@@ -129,6 +129,19 @@ enum AccountDetailBudgetScopeDisplayState: Equatable {
     }
 }
 
+enum AccountDetailBudgetResetPeriodDisplay {
+    static func localizationKey(for interval: String?, hasEffectiveBudget: Bool) -> String {
+        let owner = hasEffectiveBudget ? "Effective budget" : "Key limit"
+        switch interval?.lowercased() {
+        case "daily": return "\(owner) reset period: daily"
+        case "weekly": return "\(owner) reset period: weekly"
+        case "monthly": return "\(owner) reset period: monthly"
+        case .some(_): return "\(owner) cycle: %@"
+        case .none: return "\(owner) reset period not provided"
+        }
+    }
+}
+
 private struct HomeAccountSnapshotCard: View {
     let account: ProviderAccount
     let hasKey: Bool
@@ -1735,13 +1748,14 @@ private struct OpenRouterUsageSummary: View {
 
     private var resetPeriodText: String {
         let interval = hasEffectiveBudget ? metrics.effectiveBudgetResetInterval : metrics.limitReset
-        switch interval?.lowercased() {
-        case "daily": return "Resets daily"
-        case "weekly": return "Resets weekly"
-        case "monthly": return "Resets monthly"
-        case .some(let value): return AppLocalization.format("Cycle: %@", value)
-        case .none: return AppLocalization.string("Reset period not provided")
+        let key = AccountDetailBudgetResetPeriodDisplay.localizationKey(
+            for: interval,
+            hasEffectiveBudget: hasEffectiveBudget
+        )
+        if key.contains("%@"), let interval {
+            return AppLocalization.format(key, interval)
         }
+        return AppLocalization.string(key)
     }
 
     private func money(_ value: Double?) -> String {
@@ -1766,17 +1780,17 @@ private struct OpenRouterUsageSummary: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 5) {
-                    Text(AppLocalization.string(hasEffectiveBudget ? "Effective budget" : "Key limit")).font(.system(size: 10)).foregroundStyle(WalletColors.muted)
+                    Text(AppLocalization.string(hasEffectiveBudget ? "Effective budget limit" : "Limit for this Key")).font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                     Text(AppLocalization.string(hasEffectiveBudget
                          ? (metrics.effectiveBudgetLimit.map { money($0) } ?? "Not returned by the official API")
                          : (metrics.limit.map { money($0) } ?? "No limit set for this key")))
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(WalletColors.accent)
-                    Text(AppLocalization.string(resetPeriodText))
+                    Text(resetPeriodText)
                         .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                     if hasEffectiveBudget {
                         switch AccountDetailBudgetScopeDisplayState(scope: metrics.effectiveBudgetScope) {
                         case .keyLimit:
-                            Text(AppLocalization.string("Budget applies to this API Key"))
+                            Text(AppLocalization.string("Current effective budget scope: this API Key"))
                                 .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                                 .multilineTextAlignment(.trailing)
                                 .fixedSize(horizontal: false, vertical: true)
