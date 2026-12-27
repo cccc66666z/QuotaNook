@@ -3,7 +3,26 @@ import Charts
 import UIKit
 import UniformTypeIdentifiers
 
+enum OverviewFilter: String, CaseIterable {
+    case all = "All accounts"
+    case live = "Live queries"
+    case failed = "Failed reads"
+
+    func matches(_ account: ProviderAccount, search: String) -> Bool {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard query.isEmpty || account.name.localizedStandardContains(query) ||
+            account.providerIconID.localizedStandardContains(query) else { return false }
+        switch self {
+        case .all: return true
+        case .live: return account.canRefreshLiveData
+        case .failed: return RefreshScope.failed.includes(account)
+        }
+    }
+}
+
 struct HomeView: View {
+    @State private var search = ""
+    @State private var filter = OverviewFilter.all
     @EnvironmentObject private var store: WalletStore
     @State private var alertMessage: String?
     @State private var isShowingAlert = false
@@ -20,8 +39,20 @@ struct HomeView: View {
                             .foregroundStyle(WalletColors.muted)
                     }
                 } else {
-                    ForEach(store.accounts) { account in
-                        HomeAccountSnapshotCard(account: account, hasKey: store.keyExists(for: account))
+                    overviewControls
+                    let visible = store.accounts.filter { filter.matches($0, search: search) }
+                    if visible.isEmpty {
+                        Button(AppLocalization.string("No matches · Clear filters")) {
+                            search = ""
+                            filter = .all
+                        }
+                        .foregroundStyle(WalletColors.accent)
+                    }
+                    ForEach(visible) { account in
+                        HomeAccountSnapshotCard(account: account, hasKey: store.keyExists(for: account),
+                                                isRefreshing: store.isRefreshing) {
+                            Task { await refreshBalancesAndReport(scope: .account(account.id)) }
+                        }
                     }
                 }
                 readStatus
@@ -39,6 +70,49 @@ struct HomeView: View {
         .alert("QuotaNook", isPresented: $isShowingAlert) {
             Button("OK", role: .cancel) { alertMessage = nil }
         } message: { Text(alertMessage ?? "") }
+    }
+
+    private var overviewControls: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(WalletColors.muted)
+                TextField(AppLocalization.string("Search accounts or providers"), text: $search)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                if !search.isEmpty {
+                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .accessibilityLabel(Text(AppLocalization.string("Clear search")))
+                }
+            }
+            .padding(12)
+            .background(WalletColors.panelLight, in: RoundedRectangle(cornerRadius: 12))
+
+            Picker("Account Overview", selection: $filter) {
+                ForEach(OverviewFilter.allCases, id: \.self) { item in
+                    Text(AppLocalization.string(item.rawValue)).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            if let progress = store.refreshProgress {
+                Text("\(progress.position) / \(progress.total)  ·  \(progress.name)")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(WalletColors.accent)
+            } else {
+                let failures = store.accounts.filter(RefreshScope.failed.includes).count
+                if failures > 0 {
+                    Button {
+                        Task { await refreshBalancesAndReport(scope: .failed) }
+                    } label: {
+                        Label(AppLocalization.format("Retry all failed reads (%@)", String(failures)),
+                              systemImage: "arrow.clockwise.circle")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(WalletColors.warning)
+                            .padding(.vertical, 8)
+                    }
+                }
+            }
+        }
     }
 
     private var pageHeader: some View {
@@ -77,9 +151,9 @@ struct HomeView: View {
     }
 
     @MainActor
-    private func refreshBalancesAndReport() async {
+    private func refreshBalancesAndReport(scope: RefreshScope = .all) async {
         guard !store.isRefreshing else { return }
-        alertMessage = await store.refreshBalances()
+        alertMessage = await store.refreshBalances(scope: scope)
         isShowingAlert = alertMessage != nil
     }
 
@@ -145,6 +219,8 @@ enum AccountDetailBudgetResetPeriodDisplay {
 private struct HomeAccountSnapshotCard: View {
     let account: ProviderAccount
     let hasKey: Bool
+    let isRefreshing: Bool
+    let onRefresh: () -> Void
 
     private var statusText: String {
         if !hasKey { return "No key" }
@@ -232,6 +308,28 @@ private struct HomeAccountSnapshotCard: View {
                         case .hidden:
                             EmptyView()
                         }
+                    }
+                }
+                if account.canRefreshLiveData {
+                    Divider().overlay(WalletColors.stroke)
+                    HStack {
+                        if let date = account.lastUpdated {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(AppLocalization.string("Last successful read"))
+                                Text(date.formatted(date: .abbreviated, time: .shortened))
+                            }
+                            .font(.caption)
+                            .foregroundStyle(WalletColors.muted)
+                        }
+                        Spacer()
+                        Button(action: onRefresh) {
+                            Label(AppLocalization.string(account.lastSyncError == nil ? "Refresh" : "Retry read"),
+                                  systemImage: "arrow.clockwise")
+                                .font(.subheadline.weight(.medium))
+                                .frame(minHeight: 44)
+                        }
+                        .foregroundStyle(WalletColors.accent)
+                        .disabled(isRefreshing)
                     }
                 }
             }

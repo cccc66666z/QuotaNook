@@ -2,13 +2,42 @@ import Foundation
 import Combine
 import UserNotifications
 
+extension ProviderAccount {
+    var canRefreshLiveData: Bool {
+        monitoringEnabled && (isDeepSeekAccount || isOpenRouterAccount || isSiliconFlowAccount ||
+            isTogetherAIAccount || isFireworksAccount)
+    }
+}
+
+enum RefreshScope {
+    case all
+    case failed
+    case account(UUID)
+
+    func includes(_ account: ProviderAccount) -> Bool {
+        guard account.canRefreshLiveData else { return false }
+        switch self {
+        case .all: return true
+        case .failed: return account.lastSyncError != nil
+        case .account(let id): return account.id == id
+        }
+    }
+}
+
+struct RefreshProgress {
+    let name: String
+    let position: Int
+    let total: Int
+}
+
 @MainActor
 final class WalletStore: ObservableObject {
     @Published var selectedTab: AppTab = .home
     @Published var accounts: [ProviderAccount] {
         didSet { persistAccounts() }
     }
-    @Published private(set) var isRefreshing = false
+    @Published private(set) var refreshProgress: RefreshProgress?
+    var isRefreshing: Bool { refreshProgress != nil }
 
     static let notificationsEnabledKey = "apiwallet.notifications.enabled"
     static let lowBalanceThresholdKey = "apiwallet.lowBalanceThresholdCNY"
@@ -193,15 +222,15 @@ final class WalletStore: ObservableObject {
     }
 
     /// 只访问已接入服务商的固定官方只读接口；其他服务商及自定义端点只保存密钥。
-    func refreshBalances() async -> String {
+    func refreshBalances(scope: RefreshScope = .all) async -> String {
         guard !isRefreshing else { return AppLocalization.string("Balance refresh is already in progress.") }
-        let targets = accounts.filter {
-            $0.monitoringEnabled && ($0.isDeepSeekAccount || $0.isOpenRouterAccount || $0.isSiliconFlowAccount || $0.isTogetherAIAccount || $0.isFireworksAccount)
+        let targets = accounts.filter(scope.includes)
+        guard !targets.isEmpty else {
+            if case .failed = scope { return AppLocalization.string("No failed reads") }
+            return AppLocalization.string("No accounts have live queries enabled.")
         }
-        guard !targets.isEmpty else { return AppLocalization.string("No accounts have live queries enabled.") }
 
-        isRefreshing = true
-        defer { isRefreshing = false }
+        defer { refreshProgress = nil }
 
         var succeeded = 0
         var failed = 0
@@ -212,7 +241,8 @@ final class WalletStore: ObservableObject {
             ? 10.0
             : defaults.double(forKey: Self.lowBalanceThresholdKey)
 
-        for target in targets {
+        for (index, target) in targets.enumerated() {
+            refreshProgress = RefreshProgress(name: target.name, position: index + 1, total: targets.count)
             guard isCurrentRefreshTarget(target) else { continue }
             let apiKey: String
             do {

@@ -576,3 +576,12 @@
 "totalBalance · Unit unknown" = "totalBalance · Unit unknown";
 "yyyy-MM-dd 'UTC'" = "yyyy-MM-dd 'UTC'";
 "yyyy-MM-dd HH:mm 'UTC'" = "yyyy-MM-dd HH:mm 'UTC'";
+"All accounts" = "All accounts";
+"Live queries" = "Live queries";
+"Failed reads" = "Failed reads";
+"No matches · Clear filters" = "No matches · Clear filters";
+"Search accounts or providers" = "Search accounts or providers";
+"Retry all failed reads (%@)" = "Retry all failed reads (%@)";
+"Last successful read" = "Last successful read";
+"Retry read" = "Retry read";
+"No failed reads" = "No failed reads";

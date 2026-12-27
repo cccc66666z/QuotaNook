@@ -11,6 +11,7 @@ QuotaNook 将服务商凭据保留在设备本地，并按数据来源及适用�
 ## 功能
 
 - 管理多个服务商账户、编辑连接配置，并将 API Key 存储在 iOS Keychain 中。
+- 在首页按账户名或服务商搜索，筛选可实时查询或读取失败的账户，查看刷新进度和上次成功时间。可单独刷新一个账户，或重试全部失败账户（不受搜索条件限制）。
 - 查看支持的服务商数据：DeepSeek 余额；OpenRouter Key 限额、用量和 effective budget 数值；SiliconFlow 原始账户字段；Together AI 组织级月度用量（Beta）；以及 Fireworks 的 SELF 范围费用。
 - 浏览和搜索 OpenRouter、DeepSeek、OpenAI、Anthropic 与 Google Gemini 的官方模型目录。
 - 在支持的服务商中查看账户级历史记录和用量趋势。

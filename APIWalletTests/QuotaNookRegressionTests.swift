@@ -943,3 +943,61 @@ private final class DeepSeekBalanceStubURLProtocol: URLProtocol {
 
     override func stopLoading() {}
 }
+
+final class ScopedRefreshTests: XCTestCase {
+    private func fixture(_ key: String, host: String = "api.deepseek.com") -> ProviderAccount {
+        ProviderAccount(name: "Team West", baseURL: "https://" + host,
+                        keychainKey: key, monitoringEnabled: true)
+    }
+
+    func testEligibilityAndSearch() {
+        for host in ["api.deepseek.com", "openrouter.ai", "api.siliconflow.cn",
+                     "api.siliconflow.com", "api.together.ai", "api.fireworks.ai"] {
+            XCTAssertTrue(RefreshScope.all.includes(fixture("live", host: host)))
+        }
+        var account = fixture("test")
+        XCTAssertTrue(OverviewFilter.live.matches(account, search: "  DEEPseek "))
+        XCTAssertTrue(OverviewFilter.all.matches(account, search: "west"))
+        XCTAssertFalse(OverviewFilter.failed.matches(account, search: ""))
+        account.lastSyncError = "fixture"
+        XCTAssertTrue(OverviewFilter.failed.matches(account, search: "team"))
+        XCTAssertFalse(OverviewFilter.failed.matches(account, search: "other"))
+        account.monitoringEnabled = false
+        XCTAssertFalse(RefreshScope.account(account.id).includes(account))
+        XCTAssertFalse(OverviewFilter.failed.matches(account, search: ""))
+        XCTAssertTrue(OverviewFilter.all.matches(account, search: " "))
+    }
+
+    @MainActor
+    func testScopedRefreshOnlyTouchesSelectedAccountsAndClearsProgress() async throws {
+        let suite = "ScopedRefreshTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let operations = KeychainStore.Operations(
+            add: { _ in errSecSuccess }, update: { _, _ in errSecSuccess },
+            delete: { _ in errSecSuccess }, read: { _, _ in errSecItemNotFound }
+        )
+        let store = WalletStore(keychainOperations: operations, defaults: defaults)
+        let first = fixture("one")
+        var failed = fixture("two")
+        failed.lastSyncError = "previous"
+        failed.lastUpdated = Date(timeIntervalSince1970: 123)
+        var paused = fixture("paused")
+        paused.monitoringEnabled = false
+        paused.lastSyncError = "paused"
+        var catalog = fixture("catalog", host: "api.openai.com")
+        catalog.lastSyncError = "catalog"
+        store.accounts = [first, failed, paused, catalog]
+
+        _ = await store.refreshBalances(scope: .failed)
+        let missing = AppLocalization.string("No API Key has been saved.")
+        XCTAssertEqual(store.accounts.map(\.lastSyncError), [nil, missing, "paused", "catalog"])
+        XCTAssertEqual(store.accounts[1].lastUpdated, failed.lastUpdated)
+        XCTAssertNil(store.refreshProgress)
+
+        store.accounts[1] = failed
+        _ = await store.refreshBalances(scope: .account(first.id))
+        XCTAssertEqual(store.accounts.map(\.lastSyncError), [missing, "previous", "paused", "catalog"])
+        XCTAssertFalse(store.isRefreshing)
+    }
+}

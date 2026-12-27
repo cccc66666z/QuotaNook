@@ -576,3 +576,12 @@
 "totalBalance · Unit unknown" = "totalBalance · 单位未知";
 "yyyy-MM-dd 'UTC'" = "yyyy年MM月dd日 'UTC'";
 "yyyy-MM-dd HH:mm 'UTC'" = "yyyy年MM月dd日 HH:mm 'UTC'";
+"All accounts" = "全部账户";
+"Live queries" = "实时查询";
+"Failed reads" = "读取失败";
+"No matches · Clear filters" = "无匹配账户，清除筛选";
+"Search accounts or providers" = "搜索账户或服务商";
+"Retry all failed reads (%@)" = "重试全部失败账户（%@）";
+"Last successful read" = "上次读取成功";
+"Retry read" = "重试读取";
+"No failed reads" = "没有读取失败的账户";
