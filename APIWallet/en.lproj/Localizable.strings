@@ -585,3 +585,8 @@
 "Last successful read" = "Last successful read";
 "Retry read" = "Retry read";
 "No failed reads" = "No failed reads";
+"Name A–Z" = "Name A–Z";
+"Default order" = "Default order";
+"%@ accounts" = "%@ accounts";
+"%@ live queries" = "%@ live queries";
+"Recent balances" = "Recent balances";

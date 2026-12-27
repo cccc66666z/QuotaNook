@@ -585,3 +585,8 @@
 "Last successful read" = "上次读取成功";
 "Retry read" = "重试读取";
 "No failed reads" = "没有读取失败的账户";
+"Name A–Z" = "按名称排序";
+"Default order" = "默认顺序";
+"%@ accounts" = "%@ 个账户";
+"%@ live queries" = "%@ 个账户已开启实时查询";
+"Recent balances" = "近期余额走势";

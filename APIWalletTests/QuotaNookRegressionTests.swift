@@ -1001,3 +1001,37 @@ final class ScopedRefreshTests: XCTestCase {
         XCTAssertFalse(store.isRefreshing)
     }
 }
+
+final class HomeOverviewTests: XCTestCase {
+    private func balance(_ amount: Double, _ currency: String = "USD") -> BalanceInfo {
+        BalanceInfo(currency: currency, totalBalance: amount, grantedBalance: 0, toppedUpBalance: amount)
+    }
+
+    func testAccountMovesBetweenExclusiveDashboardStates() {
+        var account = ProviderAccount(name: "Work", baseURL: "https://api.deepseek.com",
+                                      keychainKey: "fixture", monitoringEnabled: true)
+        account.lastUpdated = Date()
+        XCTAssertEqual(OverviewFilter.status(of: account), .pending)
+        account.balanceInfos = [balance(0)]
+        XCTAssertEqual(OverviewFilter.status(of: account), .synced)
+        account.lastSyncError = "fixture"
+        XCTAssertEqual(OverviewFilter.status(of: account), .failed)
+        XCTAssertFalse(OverviewFilter.synced.matches(account, search: "Work"))
+        account.monitoringEnabled = false
+        XCTAssertEqual(OverviewFilter.status(of: account), .stored)
+        XCTAssertFalse(OverviewFilter.live.matches(account, search: ""))
+    }
+
+    func testMiniChartUsesLastThirtySnapshotsAndSkipsMissingCurrencies() {
+        var account = ProviderAccount(name: "Work", baseURL: "https://api.deepseek.com",
+                                      keychainKey: "fixture", monitoringEnabled: true)
+        for index in 0...30 {
+            var balances = [balance(Double(index))]
+            if index == 12 { balances.append(balance(8, "CNY")) }
+            account.balanceSnapshots.append(BalanceSnapshot(balances: balances))
+        }
+        XCTAssertEqual(account.recentBalances(currency: "usd"), (1...30).map { Double($0) })
+        XCTAssertEqual(account.recentBalances(currency: "CNY"), [8])
+        XCTAssertTrue(account.recentBalances(currency: "EUR").isEmpty)
+    }
+}

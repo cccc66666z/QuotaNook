@@ -88,7 +88,7 @@ final class WalletStore: ObservableObject {
     }
 
     var monitoredAccountCount: Int {
-        accounts.filter { $0.monitoringEnabled && ($0.isDeepSeekAccount || $0.isOpenRouterAccount || $0.isSiliconFlowAccount || $0.isTogetherAIAccount || $0.isFireworksAccount) }.count
+        accounts.filter(RefreshScope.all.includes).count
     }
 
     func keyExists(for account: ProviderAccount) -> Bool {
