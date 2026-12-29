@@ -590,3 +590,16 @@
 "%@ accounts" = "%@ 个账户";
 "%@ live queries" = "%@ 个账户已开启实时查询";
 "Recent balances" = "近期余额走势";
+"Balance outlook" = "余额预测";
+"Running low" = "余额预警";
+"About %@ days left" = "预计还可用 %@ 天";
+"Average daily decline: %@" = "日均余额减少 %@";
+"Balance exhausted" = "该币种余额已用尽";
+"Refresh to update this estimate." = "请刷新账户以更新预测。";
+"Needs 3 readings spanning 24 hours since the last increase." = "余额增加后需重新积累至少 3 次读数，跨度需满 24 小时。";
+"No net decline observed." = "近期余额未下降。";
+"Based on up to 7 days of balance changes at the last successful read. Actual usage may vary." = "根据上次成功读取前最多 7 天的余额变化估算，实际用量可能不同。";
+"In-app warning window" = "应用内提前预警";
+"Off" = "关闭";
+"%@ d" = "%@ 天";
+"Highlights DeepSeek balances projected to run out within this window. No notifications are sent." = "在首页和详情页标注预计在此期间耗尽的 DeepSeek 余额，不发送系统通知。";

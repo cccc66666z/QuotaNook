@@ -590,3 +590,16 @@
 "%@ accounts" = "%@ accounts";
 "%@ live queries" = "%@ live queries";
 "Recent balances" = "Recent balances";
+"Balance outlook" = "Balance outlook";
+"Running low" = "Running low";
+"About %@ days left" = "About %@ days left";
+"Average daily decline: %@" = "Average daily decline: %@";
+"Balance exhausted" = "Balance exhausted";
+"Refresh to update this estimate." = "Refresh to update this estimate.";
+"Needs 3 readings spanning 24 hours since the last increase." = "Needs 3 readings spanning 24 hours since the last increase.";
+"No net decline observed." = "No net decline observed.";
+"Based on up to 7 days of balance changes at the last successful read. Actual usage may vary." = "Based on up to 7 days of balance changes at the last successful read. Actual usage may vary.";
+"In-app warning window" = "In-app warning window";
+"Off" = "Off";
+"%@ d" = "%@ d";
+"Highlights DeepSeek balances projected to run out within this window. No notifications are sent." = "Highlights DeepSeek balances projected to run out within this window. No notifications are sent.";

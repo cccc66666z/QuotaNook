@@ -1035,3 +1035,101 @@ final class HomeOverviewTests: XCTestCase {
         XCTAssertTrue(account.recentBalances(currency: "EUR").isEmpty)
     }
 }
+
+final class BalanceForecastTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func forecast(_ amounts: [Double], step: Double = 43200, age: Double = 0) -> BalanceForecast {
+        var account = ProviderAccount(name: "Test", baseURL: "https://api.deepseek.com",
+                                      keychainKey: "test", monitoringEnabled: true)
+        for (index, amount) in amounts.enumerated() {
+            let date = now.addingTimeInterval(-age - Double(amounts.count - index - 1) * step)
+            let balance = BalanceInfo(currency: "USD", totalBalance: amount, grantedBalance: 0, toppedUpBalance: amount)
+            let other = BalanceInfo(currency: "CNY", totalBalance: 999, grantedBalance: 0, toppedUpBalance: 999)
+            account.balanceSnapshots.append(BalanceSnapshot(capturedAt: date, balances: [other, balance]))
+            account.lastUpdated = date
+            account.balanceInfos = [balance]
+        }
+        return account.forecast(for: account.balanceInfos[0], now: now)
+    }
+
+    func testWindowAndCurrencyIsolation() {
+        let result = forecast([8, 7, 6])
+        XCTAssertEqual(result, .estimate(dailyDrop: 2, daysLeft: 3))
+        XCTAssertTrue(result.warns(within: 3))
+        XCTAssertFalse(result.warns(within: 1))
+        XCTAssertFalse(result.warns(within: 0))
+        XCTAssertEqual(forecast([0]), .depleted)
+        XCTAssertEqual(forecast([8, 8, 8]), .flat)
+    }
+
+    func testRejectsStaleSparseOrInterruptedSamples() {
+        XCTAssertEqual(forecast([8, 7, 6], age: 86401), .stale)
+        XCTAssertEqual(forecast([8, 7, 6], step: 3600), .insufficient)
+        XCTAssertEqual(forecast([8, 7, 6], step: 4 * 86400), .insufficient)
+        XCTAssertEqual(forecast([10, 2, 9, 8]), .insufficient)
+        XCTAssertEqual(forecast([10, 2, 9, 8, 7]), .estimate(dailyDrop: 2, daysLeft: 3.5))
+    }
+}
+
+private final class ConcurrentReadStub: URLProtocol {
+    private static let lock = NSLock()
+    private static var active = 0
+    private static var peak = 0
+
+    static var maximum: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return peak
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        Self.lock.lock()
+        Self.active += 1
+        Self.peak = max(Self.peak, Self.active)
+        Self.lock.unlock()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) {
+            Self.lock.lock()
+            Self.active -= 1
+            Self.lock.unlock()
+            let body = Data(#"{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"8","granted_balance":"0","topped_up_balance":"8"}]}"#.utf8)
+            let response = HTTPURLResponse(url: self.request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            self.client?.urlProtocol(self, didLoad: body)
+            self.client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+}
+
+final class ConcurrentRefreshTests: XCTestCase {
+    @MainActor
+    func testBoundedRefreshRefillsAndPersistsAllResults() async throws {
+        let suite = "ConcurrentRefresh." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ConcurrentReadStub.self]
+        let session = APIKeyRequestSession.make(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let keys = KeychainStore.Operations(
+            add: { _ in errSecSuccess }, update: { _, _ in errSecSuccess },
+            delete: { _ in errSecSuccess }, read: { _, value in
+                value.pointee = Data("fixture".utf8) as CFTypeRef
+                return errSecSuccess
+            })
+        let store = WalletStore(keychainOperations: keys, defaults: defaults, deepSeekRequestSession: session)
+        store.accounts = (0..<7).map {
+            ProviderAccount(name: "Test \($0)", baseURL: "https://api.deepseek.com",
+                            keychainKey: "fixture-\($0)", monitoringEnabled: true)
+        }
+        _ = await store.refreshBalances()
+        XCTAssertEqual(ConcurrentReadStub.maximum, 3)
+        XCTAssertNil(store.refreshProgress)
+        let restored = WalletStore(keychainOperations: keys, defaults: defaults)
+        XCTAssertEqual(restored.accounts.map { $0.balanceSnapshots.count }, Array(repeating: 1, count: 7))
+    }
+}

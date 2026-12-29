@@ -117,8 +117,8 @@ struct HomeView: View {
 
     @ViewBuilder private var refreshStatus: some View {
         if let progress = store.refreshProgress {
-            ProgressView(value: Double(progress.position - 1), total: Double(progress.total)) {
-                Text("\(progress.position) / \(progress.total)  ·  \(progress.name)")
+            ProgressView(value: Double(progress.completed), total: Double(progress.total)) {
+                Text("\(progress.completed) / \(progress.total)")
                     .font(.subheadline.monospacedDigit())
             }
         } else {
@@ -291,6 +291,7 @@ extension ProviderAccount {
 }
 
 private struct HomeAccountSnapshotCard: View {
+    @AppStorage("apiwallet.forecastDays") private var warningDays = 3
     let account: ProviderAccount
     let isRefreshing: Bool
     let onRefresh: () -> Void
@@ -358,7 +359,13 @@ private struct HomeAccountSnapshotCard: View {
         if account.isDeepSeekAccount {
             ForEach(account.balanceInfos) { balance in
                 HStack {
-                    metric(balance.currency.uppercased(), balance.formattedTotal)
+                    VStack(alignment: .leading, spacing: 6) {
+                        metric(balance.currency.uppercased(), balance.formattedTotal)
+                        if account.forecast(for: balance).warns(within: warningDays) {
+                            Label("Running low", systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption.bold()).foregroundStyle(WalletColors.warning)
+                        }
+                    }
                     Spacer()
                     let values = account.recentBalances(currency: balance.currency)
                     if values.count > 1 {
@@ -1462,6 +1469,47 @@ private struct FireworksTrendCard: View {
     }
 }
 
+private struct BalanceOutlook: View {
+    let account: ProviderAccount
+    @AppStorage("apiwallet.forecastDays") private var warningDays = 3
+
+    var body: some View {
+        WalletCard {
+            VStack(alignment: .leading, spacing: 14) {
+                Label("Balance outlook", systemImage: "chart.line.downtrend.xyaxis")
+                    .font(.headline).foregroundStyle(WalletColors.accent)
+                ForEach(account.balanceInfos) { balance in
+                    let forecast = account.forecast(for: balance)
+                    let warning = forecast.warns(within: warningDays)
+                    Divider()
+                    HStack {
+                        Text(balance.currency.uppercased()).font(.headline)
+                        Spacer()
+                        if warning {
+                            Label("Running low", systemImage: "exclamationmark.triangle.fill")
+                                .foregroundStyle(WalletColors.warning).font(.subheadline.bold())
+                        }
+                    }
+                    switch forecast {
+                    case .estimate(let drop, let days):
+                        Text(AppLocalization.format("About %@ days left", days.formatted(.number.precision(.fractionLength(1)))))
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .foregroundStyle(warning ? WalletColors.warning : WalletColors.primaryText)
+                        Text(AppLocalization.format("Average daily decline: %@", drop.formatted(.number.precision(.fractionLength(2...6)))))
+                            .font(.subheadline)
+                    case .depleted: Text("Balance exhausted")
+                    case .stale: Text("Refresh to update this estimate.")
+                    case .insufficient: Text("Needs 3 readings spanning 24 hours since the last increase.")
+                    case .flat: Text("No net decline observed.")
+                    }
+                }
+                Text("Based on up to 7 days of balance changes at the last successful read. Actual usage may vary.")
+                    .font(.footnote).foregroundStyle(WalletColors.muted)
+            }
+        }
+    }
+}
+
 struct UsageView: View {
     @EnvironmentObject private var store: WalletStore
     private let pinnedAccountID: UUID?
@@ -1531,6 +1579,26 @@ struct UsageView: View {
                     )
                 }
                 if pinnedAccountID != nil, let account = selectedAccount {
+                    if account.canRefreshLiveData {
+                        HStack {
+                            if let date = account.lastUpdated {
+                                VStack(alignment: .leading) {
+                                    Text("Last successful read").foregroundStyle(WalletColors.muted)
+                                    Text(date.formatted(date: .abbreviated, time: .shortened))
+                                }.font(.caption)
+                            }
+                            Spacer()
+                            Button {
+                                Task { _ = await store.refreshBalances(scope: .account(account.id)) }
+                            } label: {
+                                Label("Refresh", systemImage: "arrow.clockwise")
+                            }
+                            .buttonStyle(.bordered).disabled(store.isRefreshing)
+                        }
+                    }
+                    if account.isDeepSeekAccount && account.canRefreshLiveData && !account.balanceInfos.isEmpty {
+                        BalanceOutlook(account: account)
+                    }
                     if account.isFireworksAccount {
                         FireworksTrendCard(account: account)
                     } else if account.isOpenRouterAccount {
@@ -1983,6 +2051,7 @@ private struct OpenRouterUsageSummary: View {
 }
 
 struct SettingsView: View {
+    @AppStorage("apiwallet.forecastDays") private var warningDays = 3
     @AppStorage(WalletStore.defaultProviderIDKey) private var defaultProviderID = "openrouter"
     @AppStorage("apiwallet.themeMode") private var themeMode = WalletThemeMode.system.rawValue
     @AppStorage(WalletStore.notificationsEnabledKey) private var notificationsEnabled = false
@@ -2037,14 +2106,41 @@ struct SettingsView: View {
                             Text("Appearance").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
                             Text("Follow the iOS light/dark mode, or use one of the dark themes below.")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
-                            Picker("Appearance", selection: $themeMode) {
-                                ForEach(WalletThemeMode.allCases) { mode in
-                                    Text(mode.title).tag(mode.rawValue)
+                            ForEach(WalletThemeMode.allCases) { mode in
+                                Button {
+                                    themeMode = mode.rawValue
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: mode == .system ? "circle.lefthalf.filled" : mode == .forest ? "leaf.fill" : "moon.stars.fill")
+                                            .foregroundStyle(mode == .forest ? WalletColors.mint : WalletColors.blue)
+                                            .frame(width: 30)
+                                        Text(mode.title).foregroundStyle(WalletColors.primaryText)
+                                        Spacer()
+                                        if themeMode == mode.rawValue {
+                                            Image(systemName: "checkmark.circle.fill")
+                                        }
+                                    }
+                                    .padding(.horizontal, 10).frame(minHeight: 46)
+                                    .background(themeMode == mode.rawValue ? WalletColors.accent.opacity(0.12) : Color.clear,
+                                                in: RoundedRectangle(cornerRadius: 12))
                                 }
+                                .accessibilityAddTraits(themeMode == mode.rawValue ? .isSelected : [])
                             }
-                            .pickerStyle(.menu)
-                            .tint(WalletColors.accent)
                         }
+                    }
+                }
+                SectionHeading(title: "Balance outlook")
+                WalletCard {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Label("In-app warning window", systemImage: "calendar.badge.clock").font(.headline)
+                        Picker("In-app warning window", selection: $warningDays) {
+                            Text("Off").tag(0)
+                            ForEach([1, 3, 7], id: \.self) { days in
+                                Text(AppLocalization.format("%@ d", String(days))).tag(days)
+                            }
+                        }.pickerStyle(.segmented)
+                        Text("Highlights DeepSeek balances projected to run out within this window. No notifications are sent.")
+                            .font(.footnote).foregroundStyle(WalletColors.muted)
                     }
                 }
                 SectionHeading(title: "Low Balance Alert")
