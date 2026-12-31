@@ -33,3 +33,10 @@ build/
 .build/
 .swiftpm/
 BuildArtifacts/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pfx
+*.keychain-db

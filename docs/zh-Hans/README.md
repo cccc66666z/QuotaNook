@@ -1,23 +1,28 @@
+<img src="../../APIWallet/Assets.xcassets/AppIcon.appiconset/QuotaNook-AppIcon-1024.png" width="88" alt="QuotaNook">
+
 # QuotaNook
+
+[![iOS CI](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml/badge.svg?branch=main)](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml)
+[![Release](https://img.shields.io/github/v/release/cccc66666z/QuotaNook)](https://github.com/cccc66666z/QuotaNook/releases/latest)
+[![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](../../LICENSE)
 
 [English](../../README.md) · **简体中文**
 
-**一款原生 iOS 应用，用于管理 AI API 服务商账户与密钥、查看服务商报告的余额和用量，并浏览官方模型目录。**
+在 iPhone 和 iPad 上集中查看 AI 服务商的余额、Key 额度和用量。密钥存入系统钥匙串，请求从设备直达服务商官方接口。
 
-> **项目状态：** 预览版。Xcode 项目当前版本为 0.9.0（build 10）。
+**[下载最新版本](https://github.com/cccc66666z/QuotaNook/releases/latest)** · [更新日志](https://github.com/cccc66666z/QuotaNook/releases) · [贡献指南](CONTRIBUTING.md)
 
-QuotaNook 将服务商凭据保留在设备本地，并按数据来源及适用范围呈现服务商报告的数据。它不是计费系统，也不会把含义不同的余额、限额和用量合并成一个账户总额。
+## 开始使用
 
-## 功能
+1. 准备运行 iOS 或 iPadOS 17 及以上版本的设备。从发布页的 Assets 下载未签名 IPA，安装前需自行签名。也可按下方开发说明用 Xcode 运行。
+2. 点按首页的 **+**，选择服务商并填写账户信息。需要自动刷新时，开启该账户的实时查询。
+3. 下拉刷新，点按账户名看详情。余额、Key 限额和组织用量分别展示，不跨币种合计。
 
-- 管理多个服务商账户、编辑连接配置，并将 API Key 存储在 iOS Keychain 中。
-- 最多同时刷新 3 个账户。DeepSeek 按币种估算可用天数，采用最近 7 天内跨度至少 24 小时的 3 次或更多读数，余额增加或币种缺失后重新积累。预测 24 小时后失效。应用内预警可选提前 1、3（默认）或 7 天，也可关闭。
-- 首页按同步状态统计已开启实时查询的账户。点按状态数字筛选，下拉刷新，点按账户名查看详情。DeepSeek 余额图按币种分别展示最近 30 次快照中的读数。
-- 在首页按账户名或服务商搜索，筛选可实时查询或读取失败的账户，查看刷新进度和上次成功时间。可单独刷新一个账户，或重试全部失败账户（不受搜索条件限制）。
-- 查看支持的服务商数据：DeepSeek 余额；OpenRouter Key 限额、用量和 effective budget 数值；SiliconFlow 原始账户字段；Together AI 组织级月度用量（Beta）；以及 Fireworks 的 SELF 范围费用。
-- 浏览和搜索 OpenRouter、DeepSeek、OpenAI、Anthropic 与 Google Gemini 的官方模型目录。
-- 在支持的服务商中查看账户级历史记录和用量趋势。
-- 使用系统外观或两种深色主题之一。
+## 主要功能
+
+- **快速排查**　搜索账户或服务商，按同步状态筛选。可刷新单个账户或重试所有失败账户，最多同时查询 3 个账户。
+- **余额趋势**　DeepSeek 按币种展示最近 30 次快照中的读数。预测使用最近 7 天内跨度至少 24 小时的 3 次或更多读数，余额增加或币种缺失后重新积累。预测 24 小时后失效，应用内预警可选提前 1、3（默认）或 7 天，也可关闭。
+- **模型目录**　浏览并搜索 OpenRouter、DeepSeek、OpenAI、Anthropic 和 Google Gemini 的官方模型。
 
 ## 支持的数据与范围
 
@@ -45,18 +50,18 @@ QuotaNook 将服务商凭据保留在设备本地，并按数据来源及适用�
 - 在 Xcode 中打开 `APIWallet.xcodeproj`，选择共享的 `APIWallet` scheme 进行构建和运行。
 - 共享 scheme 包含 `APIWalletTests` 单元测试目标。可在已配置的模拟器或设备上运行该 scheme 的 Test 操作，以执行回归测试。
 
-## 仓库结构
+## 代码导航
 
-```text
-APIWallet/                 应用入口、模型、视图和资源目录
-APIWallet.xcodeproj/       Xcode 项目和共享 scheme
-APIWalletTests/            回归测试
-```
+产品名为 QuotaNook，Xcode 工程、应用模块和共享 scheme 沿用 `APIWallet`。
+
+| 目录 | 主要内容 |
+| --- | --- |
+| [`APIWallet/Views/`](../../APIWallet/Views/) | 首页、账户、用量、模型目录与设置 |
+| [`APIWallet/Models/`](../../APIWallet/Models/) | 账户数据、预测、钥匙串与刷新调度 |
+| [`APIWallet/Services/`](../../APIWallet/Services/) | 服务商接口、请求策略与本地通知 |
+| [`APIWalletTests/`](../../APIWalletTests/) | 按功能分组的回归测试和本地模拟数据 |
+| [`.github/workflows/`](../../.github/workflows/) | 模拟器测试与未签名真机包构建 |
 
 ## 许可证
 
-QuotaNook 仅按 GNU General Public License 第 3 版（GPL-3.0-only）授权。仓库中的 [`LICENSE`](../../LICENSE) 是 FSF 发布的标准英文许可证正文；本项目未添加项目专属版权持有人声明或源文件许可证头。
-
-许可证正文保留英文原文。FSF 说明其他语言译本属于非正式译文，不能替代英文原文；请参阅 [GNU 许可证非正式翻译说明](https://www.gnu.org/licenses/translations.html)。
-
-有关贡献方式，请参阅[简体中文贡献指南](CONTRIBUTING.md)；许可证条款请以 [`LICENSE`](../../LICENSE) 为准。
+本项目采用 [GNU GPL 第 3 版](../../LICENSE)（GPL-3.0-only）。
