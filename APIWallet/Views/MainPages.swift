@@ -2189,7 +2189,7 @@ struct SettingsView: View {
                         HStack {
                             Text("QuotaNook").font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
                             Spacer()
-                        Text("0.8.0 · Preview").font(.system(size: 12)).foregroundStyle(WalletColors.muted)
+                        Text("0.9.0 · Preview").font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                         }
                         Text("Balance APIs do not provide exact billing-spend data; balance differences are estimation clues only. SiliconFlow's unit is unspecified; Together is Beta organization-level usage and does not represent per-key usage or a payable bill.")
                             .font(.system(size: 11)).foregroundStyle(WalletColors.muted)

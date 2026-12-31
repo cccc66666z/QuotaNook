@@ -2,7 +2,7 @@
 
 **A native iOS app for managing AI API provider accounts and keys, reviewing provider-reported balances and usage, and browsing official model catalogs.**
 
-> **Project status:** Preview. The Xcode project currently declares version 0.8.0 (build 9).
+> **Project status:** Preview. The Xcode project currently declares version 0.9.0 (build 10).
 
 **Languages:** [English](README.md) · [简体中文](docs/zh-Hans/README.md)
 
