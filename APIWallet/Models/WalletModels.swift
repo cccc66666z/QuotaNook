@@ -541,3 +541,47 @@ struct ProviderTemplate: Identifiable, Hashable {
     static var popular: [ProviderTemplate] { presets.filter { popularIDs.contains($0.id) } }
     static var otherSupported: [ProviderTemplate] { presets.filter { !popularIDs.contains($0.id) } }
 }
+
+/// A projection of net balance changes, never billed usage.
+enum BalanceForecast: Equatable {
+    case stale, insufficient, flat, depleted
+    case estimate(dailyDrop: Double, daysLeft: Double)
+
+    func warns(within days: Int) -> Bool {
+        guard days > 0 else { return false }
+        switch self {
+        case .depleted: return true
+        case .estimate(_, let remaining): return remaining <= Double(days)
+        default: return false
+        }
+    }
+}
+
+extension ProviderAccount {
+    func forecast(for balance: BalanceInfo, now: Date = Date()) -> BalanceForecast {
+        let day = 86400.0
+        guard isDeepSeekAccount, canRefreshLiveData, lastSyncError == nil,
+              let end = balanceSnapshots.last?.capturedAt, end == lastUpdated,
+              (0...day).contains(now.timeIntervalSince(end)) else { return .stale }
+        guard balance.totalBalance > 0 else { return .depleted }
+        var oldest = end
+        var amount = balance.totalBalance
+        var samples = 0
+        for snapshot in balanceSnapshots.reversed() {
+            guard snapshot.capturedAt <= oldest, end.timeIntervalSince(snapshot.capturedAt) <= 7 * day,
+                  let reading = snapshot.balances.first(where: { $0.id.uppercased() == balance.id.uppercased() }),
+                  reading.totalBalance >= amount else { break }
+            if samples > 0 && snapshot.capturedAt == oldest { continue }
+            oldest = snapshot.capturedAt
+            amount = reading.totalBalance
+            samples += 1
+        }
+        let span = end.timeIntervalSince(oldest) / day
+        guard samples >= 3, span >= 1 else { return .insufficient }
+        let drop = (amount - balance.totalBalance) / span
+        guard drop > 0, drop.isFinite else { return .flat }
+        let days = balance.totalBalance / drop
+        guard days.isFinite else { return .insufficient }
+        return .estimate(dailyDrop: drop, daysLeft: days)
+    }
+}

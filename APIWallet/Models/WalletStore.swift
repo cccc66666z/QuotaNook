@@ -2,13 +2,41 @@ import Foundation
 import Combine
 import UserNotifications
 
+extension ProviderAccount {
+    var canRefreshLiveData: Bool {
+        monitoringEnabled && (isDeepSeekAccount || isOpenRouterAccount || isSiliconFlowAccount ||
+            isTogetherAIAccount || isFireworksAccount)
+    }
+}
+
+enum RefreshScope {
+    case all
+    case failed
+    case account(UUID)
+
+    func includes(_ account: ProviderAccount) -> Bool {
+        guard account.canRefreshLiveData else { return false }
+        switch self {
+        case .all: return true
+        case .failed: return account.lastSyncError != nil
+        case .account(let id): return account.id == id
+        }
+    }
+}
+
+struct RefreshProgress {
+    let completed: Int
+    let total: Int
+}
+
 @MainActor
 final class WalletStore: ObservableObject {
     @Published var selectedTab: AppTab = .home
     @Published var accounts: [ProviderAccount] {
         didSet { persistAccounts() }
     }
-    @Published private(set) var isRefreshing = false
+    @Published private(set) var refreshProgress: RefreshProgress?
+    var isRefreshing: Bool { refreshProgress != nil }
 
     static let notificationsEnabledKey = "apiwallet.notifications.enabled"
     static let lowBalanceThresholdKey = "apiwallet.lowBalanceThresholdCNY"
@@ -59,7 +87,7 @@ final class WalletStore: ObservableObject {
     }
 
     var monitoredAccountCount: Int {
-        accounts.filter { $0.monitoringEnabled && ($0.isDeepSeekAccount || $0.isOpenRouterAccount || $0.isSiliconFlowAccount || $0.isTogetherAIAccount || $0.isFireworksAccount) }.count
+        accounts.filter(RefreshScope.all.includes).count
     }
 
     func keyExists(for account: ProviderAccount) -> Bool {
@@ -193,15 +221,15 @@ final class WalletStore: ObservableObject {
     }
 
     /// 只访问已接入服务商的固定官方只读接口；其他服务商及自定义端点只保存密钥。
-    func refreshBalances() async -> String {
+    func refreshBalances(scope: RefreshScope = .all) async -> String {
         guard !isRefreshing else { return AppLocalization.string("Balance refresh is already in progress.") }
-        let targets = accounts.filter {
-            $0.monitoringEnabled && ($0.isDeepSeekAccount || $0.isOpenRouterAccount || $0.isSiliconFlowAccount || $0.isTogetherAIAccount || $0.isFireworksAccount)
+        let targets = accounts.filter(scope.includes)
+        guard !targets.isEmpty else {
+            if case .failed = scope { return AppLocalization.string("No failed reads") }
+            return AppLocalization.string("No accounts have live queries enabled.")
         }
-        guard !targets.isEmpty else { return AppLocalization.string("No accounts have live queries enabled.") }
 
-        isRefreshing = true
-        defer { isRefreshing = false }
+        defer { refreshProgress = nil }
 
         var succeeded = 0
         var failed = 0
@@ -212,135 +240,27 @@ final class WalletStore: ObservableObject {
             ? 10.0
             : defaults.double(forKey: Self.lowBalanceThresholdKey)
 
-        for target in targets {
-            guard isCurrentRefreshTarget(target) else { continue }
-            let apiKey: String
-            do {
-                guard let savedKey = try KeychainStore.read(for: target.keychainKey, using: keychainOperations), !savedKey.isEmpty else {
-                    markSyncError(AppLocalization.string("No API Key has been saved."), for: target)
-                    failed += 1
-                    continue
+        refreshProgress = RefreshProgress(completed: 0, total: targets.count)
+        await withTaskGroup(of: RefreshResult.self) { group in
+            var completed = 0
+            var pending = targets.dropFirst(3).makeIterator()
+            for target in targets.prefix(3) {
+                if group.isCancelled { break }
+                group.addTask {
+                    await self.refreshOne(target, notificationsEnabled: notificationsEnabled, threshold: threshold)
                 }
-                apiKey = savedKey
-            } catch {
-                markSyncError(AppLocalization.string("Unable to read the API Key from Keychain."), for: target)
-                failed += 1
-                continue
             }
-
-            do {
-                if target.isDeepSeekAccount {
-                    let response = try await DeepSeekBalanceService.fetch(
-                        apiKey: apiKey,
-                        session: deepSeekRequestSession
-                    )
-                    guard !response.balanceInfos.isEmpty else {
-                        markSyncError(AppLocalization.string("The balance endpoint returned no usable currencies."), for: target, apiKey: apiKey)
-                        failed += 1
-                        continue
+            while let result = await group.next() {
+                succeeded += result.succeeded
+                failed += result.failed
+                notified += result.notified
+                completed += 1
+                refreshProgress = RefreshProgress(completed: completed, total: targets.count)
+                if !group.isCancelled, let target = pending.next() {
+                    group.addTask {
+                        await self.refreshOne(target, notificationsEnabled: notificationsEnabled, threshold: threshold)
                     }
-
-                    let previousCNY = target.balanceInfo(for: "CNY")?.totalBalance
-                    let fetchedBalances = response.balanceInfos.map {
-                        BalanceInfo(currency: $0.currency, totalBalance: $0.totalBalance, grantedBalance: $0.grantedBalance, toppedUpBalance: $0.toppedUpBalance)
-                    }
-                    let now = Date()
-                    let snapshot = BalanceSnapshot(capturedAt: now, balances: fetchedBalances)
-                    guard updateAccount(target, apiKey: apiKey, change: { account in
-                        account.balanceInfos = fetchedBalances
-                        account.isAvailableForRequests = response.isAvailable
-                        account.lastUpdated = now
-                        account.lastSyncError = nil
-                        account.balanceSnapshots.append(snapshot)
-                        // 保留最近 500 次手动快照，避免本地元数据无限增长。
-                        if account.balanceSnapshots.count > 500 {
-                            account.balanceSnapshots.removeFirst(account.balanceSnapshots.count - 500)
-                        }
-                    }) else { continue }
-                    succeeded += 1
-
-                    if notificationsEnabled, threshold > 0,
-                       let currentCNY = fetchedBalances.first(where: { $0.currency.uppercased() == "CNY" })?.totalBalance,
-                       currentCNY < threshold,
-                       (previousCNY.map { $0 >= threshold } ?? true) {
-                        await LocalBalanceNotifications.sendLowBalance(
-                            accountName: target.name,
-                            balance: currentCNY,
-                            threshold: threshold
-                        )
-                        notified += 1
-                    }
-                } else if target.isOpenRouterAccount {
-                    let metrics = try await OpenRouterKeyService.fetch(apiKey: apiKey)
-                    let trendSnapshot = metrics.usageDaily.flatMap {
-                        UsageTrendSnapshot(capturedAt: metrics.fetchedAt, metric: .openRouterDailyUsage, valueUSD: $0)
-                    }
-                    guard updateAccount(target, apiKey: apiKey, change: { account in
-                        account.openRouterMetrics = metrics
-                        account.lastUpdated = metrics.fetchedAt
-                        account.lastSyncError = nil
-                        if let trendSnapshot { account.appendUsageTrendSnapshots([trendSnapshot]) }
-                    }) else { continue }
-                    succeeded += 1
-                } else if target.isSiliconFlowAccount {
-                    guard let apiHost = target.siliconFlowAPIHost else {
-                        markSyncError(AppLocalization.string("SiliconFlow queries support only the official api.siliconflow.com or api.siliconflow.cn hosts."), for: target)
-                        failed += 1
-                        continue
-                    }
-                    let metrics = try await SiliconFlowUserInfoService.fetch(apiKey: apiKey, apiHost: apiHost)
-                    guard updateAccount(target, apiKey: apiKey, change: { account in
-                        account.siliconFlowMetrics = metrics
-                        account.lastUpdated = metrics.fetchedAt
-                        account.lastSyncError = nil
-                    }) else { continue }
-                    succeeded += 1
-                } else if target.isTogetherAIAccount {
-                    guard URL(string: target.baseURL)?.host?.lowercased() == "api.together.ai" else {
-                        markSyncError(AppLocalization.string("Together usage queries support only the official api.together.ai host."), for: target)
-                        failed += 1
-                        continue
-                    }
-                    let metrics = try await TogetherBillingUsageService.fetch(
-                        apiKey: apiKey,
-                        organizationID: target.togetherUsageMetrics?.organizationID
-                    )
-                    let trendSnapshot = UsageTrendSnapshot(
-                        capturedAt: metrics.fetchedAt,
-                        metric: .togetherMonthToDate,
-                        valueUSD: metrics.totalCostUSD,
-                        periodKey: metrics.billingPeriod
-                    )
-                    guard updateAccount(target, apiKey: apiKey, change: { account in
-                        account.togetherUsageMetrics = metrics
-                        account.lastUpdated = metrics.fetchedAt
-                        account.lastSyncError = nil
-                        if let trendSnapshot { account.appendUsageTrendSnapshots([trendSnapshot]) }
-                    }) else { continue }
-                    succeeded += 1
-                } else if target.isFireworksAccount {
-                    guard URL(string: target.baseURL)?.host?.lowercased() == "api.fireworks.ai" else {
-                        markSyncError(AppLocalization.string("Fireworks usage queries support only the official api.fireworks.ai host."), for: target)
-                        failed += 1
-                        continue
-                    }
-                    guard let accountID = target.fireworksAccountID?.trimmingCharacters(in: .whitespacesAndNewlines), !accountID.isEmpty else {
-                        markSyncError(AppLocalization.string("Enter the Fireworks Account ID; it is not an API Key."), for: target)
-                        failed += 1
-                        continue
-                    }
-                    let metrics = try await FireworksUsageCostsService.fetch(apiKey: apiKey, accountID: accountID)
-                    guard updateAccount(target, apiKey: apiKey, change: { account in
-                        account.fireworksUsageMetrics = metrics
-                        account.lastUpdated = metrics.fetchedAt
-                        account.lastSyncError = nil
-                    }) else { continue }
-                    succeeded += 1
                 }
-            } catch {
-                guard isCurrentRefreshTarget(target, apiKey: apiKey) else { continue }
-                markSyncError(error.localizedDescription, for: target)
-                failed += 1
             }
         }
 
@@ -348,6 +268,147 @@ final class WalletStore: ObservableObject {
         if failed > 0 { parts.append(AppLocalization.format("Failed or missing keys: %@", String(failed))) }
         if notified > 0 { parts.append(AppLocalization.format("Low-balance alerts sent: %@", String(notified))) }
         return parts.joined(separator: AppLocalization.string("Refresh summary separator")) + AppLocalization.string("Refresh summary period")
+    }
+
+    private struct RefreshResult: Sendable {
+        var succeeded = 0
+        var failed = 0
+        var notified = 0
+    }
+
+    private func refreshOne(_ target: ProviderAccount, notificationsEnabled: Bool, threshold: Double) async -> RefreshResult {
+        var result = RefreshResult()
+        guard !Task.isCancelled else { return result }
+        guard isCurrentRefreshTarget(target) else { return result }
+        let apiKey: String
+        do {
+            guard let savedKey = try KeychainStore.read(for: target.keychainKey, using: keychainOperations), !savedKey.isEmpty else {
+                markSyncError(AppLocalization.string("No API Key has been saved."), for: target)
+                result.failed = 1
+                return result
+            }
+            apiKey = savedKey
+        } catch {
+            markSyncError(AppLocalization.string("Unable to read the API Key from Keychain."), for: target)
+            result.failed = 1
+            return result
+        }
+
+        do {
+            if target.isDeepSeekAccount {
+                let response = try await DeepSeekBalanceService.fetch(
+                    apiKey: apiKey,
+                    session: deepSeekRequestSession
+                )
+                guard !response.balanceInfos.isEmpty else {
+                    markSyncError(AppLocalization.string("The balance endpoint returned no usable currencies."), for: target, apiKey: apiKey)
+                    result.failed = 1
+                    return result
+                }
+
+                let previousCNY = target.balanceInfo(for: "CNY")?.totalBalance
+                let fetchedBalances = response.balanceInfos.map {
+                    BalanceInfo(currency: $0.currency, totalBalance: $0.totalBalance, grantedBalance: $0.grantedBalance, toppedUpBalance: $0.toppedUpBalance)
+                }
+                let now = Date()
+                let snapshot = BalanceSnapshot(capturedAt: now, balances: fetchedBalances)
+                guard updateAccount(target, apiKey: apiKey, change: { account in
+                    account.balanceInfos = fetchedBalances
+                    account.isAvailableForRequests = response.isAvailable
+                    account.lastUpdated = now
+                    account.lastSyncError = nil
+                    account.balanceSnapshots.append(snapshot)
+                    // 保留最近 500 次手动快照，避免本地元数据无限增长。
+                    if account.balanceSnapshots.count > 500 {
+                        account.balanceSnapshots.removeFirst(account.balanceSnapshots.count - 500)
+                    }
+                }) else { return result }
+                result.succeeded = 1
+
+                if notificationsEnabled, threshold > 0,
+                   let currentCNY = fetchedBalances.first(where: { $0.currency.uppercased() == "CNY" })?.totalBalance,
+                   currentCNY < threshold,
+                   (previousCNY.map { $0 >= threshold } ?? true) {
+                    await LocalBalanceNotifications.sendLowBalance(
+                        accountName: target.name,
+                        balance: currentCNY,
+                        threshold: threshold
+                    )
+                    result.notified = 1
+                }
+            } else if target.isOpenRouterAccount {
+                let metrics = try await OpenRouterKeyService.fetch(apiKey: apiKey)
+                let trendSnapshot = metrics.usageDaily.flatMap {
+                    UsageTrendSnapshot(capturedAt: metrics.fetchedAt, metric: .openRouterDailyUsage, valueUSD: $0)
+                }
+                guard updateAccount(target, apiKey: apiKey, change: { account in
+                    account.openRouterMetrics = metrics
+                    account.lastUpdated = metrics.fetchedAt
+                    account.lastSyncError = nil
+                    if let trendSnapshot { account.appendUsageTrendSnapshots([trendSnapshot]) }
+                }) else { return result }
+                result.succeeded = 1
+            } else if target.isSiliconFlowAccount {
+                guard let apiHost = target.siliconFlowAPIHost else {
+                    markSyncError(AppLocalization.string("SiliconFlow queries support only the official api.siliconflow.com or api.siliconflow.cn hosts."), for: target)
+                    result.failed = 1
+                    return result
+                }
+                let metrics = try await SiliconFlowUserInfoService.fetch(apiKey: apiKey, apiHost: apiHost)
+                guard updateAccount(target, apiKey: apiKey, change: { account in
+                    account.siliconFlowMetrics = metrics
+                    account.lastUpdated = metrics.fetchedAt
+                    account.lastSyncError = nil
+                }) else { return result }
+                result.succeeded = 1
+            } else if target.isTogetherAIAccount {
+                guard URL(string: target.baseURL)?.host?.lowercased() == "api.together.ai" else {
+                    markSyncError(AppLocalization.string("Together usage queries support only the official api.together.ai host."), for: target)
+                    result.failed = 1
+                    return result
+                }
+                let metrics = try await TogetherBillingUsageService.fetch(
+                    apiKey: apiKey,
+                    organizationID: target.togetherUsageMetrics?.organizationID
+                )
+                let trendSnapshot = UsageTrendSnapshot(
+                    capturedAt: metrics.fetchedAt,
+                    metric: .togetherMonthToDate,
+                    valueUSD: metrics.totalCostUSD,
+                    periodKey: metrics.billingPeriod
+                )
+                guard updateAccount(target, apiKey: apiKey, change: { account in
+                    account.togetherUsageMetrics = metrics
+                    account.lastUpdated = metrics.fetchedAt
+                    account.lastSyncError = nil
+                    if let trendSnapshot { account.appendUsageTrendSnapshots([trendSnapshot]) }
+                }) else { return result }
+                result.succeeded = 1
+            } else if target.isFireworksAccount {
+                guard URL(string: target.baseURL)?.host?.lowercased() == "api.fireworks.ai" else {
+                    markSyncError(AppLocalization.string("Fireworks usage queries support only the official api.fireworks.ai host."), for: target)
+                    result.failed = 1
+                    return result
+                }
+                guard let accountID = target.fireworksAccountID?.trimmingCharacters(in: .whitespacesAndNewlines), !accountID.isEmpty else {
+                    markSyncError(AppLocalization.string("Enter the Fireworks Account ID; it is not an API Key."), for: target)
+                    result.failed = 1
+                    return result
+                }
+                let metrics = try await FireworksUsageCostsService.fetch(apiKey: apiKey, accountID: accountID)
+                guard updateAccount(target, apiKey: apiKey, change: { account in
+                    account.fireworksUsageMetrics = metrics
+                    account.lastUpdated = metrics.fetchedAt
+                    account.lastSyncError = nil
+                }) else { return result }
+                result.succeeded = 1
+            }
+        } catch {
+            guard !Task.isCancelled, isCurrentRefreshTarget(target, apiKey: apiKey) else { return result }
+            markSyncError(error.localizedDescription, for: target)
+            result.failed = 1
+        }
+        return result
     }
 
     private func markSyncError(_ message: String, for target: ProviderAccount, apiKey: String? = nil) {

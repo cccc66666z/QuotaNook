@@ -3,102 +3,242 @@ import Charts
 import UIKit
 import UniformTypeIdentifiers
 
-struct HomeView: View {
-    @EnvironmentObject private var store: WalletStore
-    @State private var alertMessage: String?
-    @State private var isShowingAlert = false
+enum OverviewFilter: String, CaseIterable {
+    case all = "All accounts"
+    case live = "Live queries"
+    case synced = "Synced"
+    case pending = "Awaiting refresh"
+    case failed = "Failed reads"
+    case stored = "Stored only"
 
-    var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 20) {
-                pageHeader
-                SectionHeading(title: "Account Overview")
-                if store.accounts.isEmpty {
-                    WalletCard {
-                        Text(AppLocalization.string("No API accounts yet"))
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(WalletColors.muted)
-                    }
-                } else {
-                    ForEach(store.accounts) { account in
-                        HomeAccountSnapshotCard(account: account, hasKey: store.keyExists(for: account))
-                    }
-                }
-                readStatus
-                Text("Only official data from enabled accounts is read; balances and usage are shown separately.")
-                    .font(.footnote)
-                    .foregroundStyle(WalletColors.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 3)
-                Spacer(minLength: 8)
-            }
-            .padding(.horizontal, 22)
-            .padding(.top, 18)
-            .padding(.bottom, 56)
-        }
-        .alert("QuotaNook", isPresented: $isShowingAlert) {
-            Button("OK", role: .cancel) { alertMessage = nil }
-        } message: { Text(alertMessage ?? "") }
+    static func status(of account: ProviderAccount) -> Self {
+        guard account.canRefreshLiveData else { return .stored }
+        if account.lastSyncError != nil { return .failed }
+        guard account.lastUpdated != nil else { return .pending }
+        if account.isDeepSeekAccount && account.balanceInfos.isEmpty { return .pending }
+        if account.isOpenRouterAccount && account.openRouterMetrics == nil { return .pending }
+        if account.isTogetherAIAccount && account.togetherUsageMetrics == nil { return .pending }
+        if account.isFireworksAccount && account.fireworksUsageMetrics == nil { return .pending }
+        if account.isSiliconFlowAccount && account.siliconFlowMetrics == nil { return .pending }
+        return .synced
     }
 
-    private var pageHeader: some View {
-        HStack(spacing: 9) {
-            Text("Q").font(.system(size: 15, weight: .black, design: .rounded))
-                .foregroundStyle(WalletColors.background).frame(width: 34, height: 34)
-                .background(WalletColors.accent, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            VStack(alignment: .leading, spacing: 1) {
-                Text("QuotaNook").font(.system(size: 21, weight: .bold)).foregroundStyle(WalletColors.primaryText)
-                Text("Accounts and Usage Overview").font(.system(size: 9, weight: .medium)).foregroundStyle(WalletColors.muted)
-            }
-            Spacer()
-            Button {
-                Task { await refreshBalancesAndReport() }
-            } label: {
-                HStack(spacing: 6) {
-                    if store.isRefreshing {
-                        ProgressView().tint(WalletColors.accent)
+    func matches(_ account: ProviderAccount, search: String) -> Bool {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard query.isEmpty || account.name.localizedStandardContains(query) ||
+            account.providerIconID.localizedStandardContains(query) else { return false }
+        return self == .all || (self == .live && account.canRefreshLiveData) || self == Self.status(of: account)
+    }
+}
+
+struct HomeView: View {
+    @EnvironmentObject private var store: WalletStore
+    @State private var search = ""
+    @State private var filter = OverviewFilter.all
+    @State private var showingAdd = false
+    @State private var report: String?
+    @State private var sortByName = false
+
+    private var visible: [ProviderAccount] {
+        let results = store.accounts.filter { filter.matches($0, search: search) }
+        return sortByName ? results.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } : results
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 16) {
+                    header
+                    if store.accounts.isEmpty {
+                        ContentUnavailableView {
+                            Label("No API accounts yet", systemImage: "wallet.pass")
+                        } description: {
+                        Text("Only official data from enabled accounts is read; balances and usage are shown separately.")
+                    } actions: {
+                            Button("Add Account") { showingAdd = true }.buttonStyle(.borderedProminent)
+                        }
                     } else {
-                        Image(systemName: "arrow.clockwise")
+                        SyncOverview(accounts: store.accounts, filter: $filter, search: $search)
+                        refreshStatus
+                        controls
+                        let results = visible
+                        if results.isEmpty {
+                            Button(AppLocalization.string("No matches · Clear filters")) {
+                                filter = .all
+                                search = ""
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 60)
+                        }
+                        ForEach(results) { account in
+                            HomeAccountSnapshotCard(account: account, isRefreshing: store.isRefreshing) {
+                                Task { await refresh(.account(account.id)) }
+                            }
+                        }
+                        Text("Only official data from enabled accounts is read; balances and usage are shown separately.")
+                            .font(.footnote).foregroundStyle(WalletColors.muted)
                     }
-                    Text(AppLocalization.string(store.isRefreshing ? "Refreshing" : "Refresh"))
-                        .font(.system(size: 12, weight: .semibold))
                 }
-                .foregroundStyle(WalletColors.accent)
-                .padding(.horizontal, 12).padding(.vertical, 9)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(WalletColors.stroke, lineWidth: 1))
+                .padding(18)
             }
-            .buttonStyle(.plain)
-            .disabled(store.isRefreshing)
-            .accessibilityLabel("Manually refresh official data")
-            .accessibilityHint("Check enabled accounts' balances, key usage, account fields, Fireworks SELF costs, or Together organization-level monthly usage")
+            .background(WalletColors.background.ignoresSafeArea())
+            .scrollDismissesKeyboard(.immediately)
+            .refreshable { await refresh(.all) }
+            .navigationDestination(for: UUID.self) { AccountDetailView(accountID: $0) }
+            .toolbar(.hidden, for: .navigationBar)
         }
-        .padding(.vertical, 6)
+        .sheet(isPresented: $showingAdd) { AddAccountView() }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Text("QuotaNook").font(.system(.title, design: .rounded, weight: .bold))
+                .foregroundStyle(WalletColors.primaryText)
+            Spacer()
+            Button { Task { await refresh(.all) } } label: {
+                Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
+                    .background(WalletColors.panelLight, in: Circle())
+            }
+            .accessibilityLabel("Manually refresh official data")
+            .disabled(store.isRefreshing || store.monitoredAccountCount == 0)
+            Button { showingAdd = true } label: {
+                Image(systemName: "plus").font(.headline).foregroundStyle(WalletColors.background)
+                    .frame(width: 44, height: 44).background(WalletColors.accent, in: Circle())
+            }
+            .accessibilityLabel("Add Account")
+        }
     }
 
     @MainActor
-    private func refreshBalancesAndReport() async {
+    private func refresh(_ scope: RefreshScope) async {
         guard !store.isRefreshing else { return }
-        alertMessage = await store.refreshBalances()
-        isShowingAlert = alertMessage != nil
+        report = nil
+        report = await store.refreshBalances(scope: scope)
     }
 
-    private var readStatus: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "arrow.triangle.2.circlepath")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(WalletColors.accent)
-            Text(AppLocalization.string("Reading enabled"))
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(WalletColors.muted)
-            Spacer()
-            Text(String(store.accounts.filter(\.monitoringEnabled).count))
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(WalletColors.primaryText)
+    @ViewBuilder private var refreshStatus: some View {
+        if let progress = store.refreshProgress {
+            ProgressView(value: Double(progress.completed), total: Double(progress.total)) {
+                Text("\(progress.completed) / \(progress.total)")
+                    .font(.subheadline.monospacedDigit())
+            }
+        } else {
+            if let report {
+                HStack {
+                    Text(report).font(.footnote).foregroundStyle(WalletColors.muted)
+                    Spacer()
+                    Button { self.report = nil } label: { Image(systemName: "xmark.circle.fill") }
+                        .accessibilityLabel("OK")
+                }
+            }
+            let count = store.accounts.filter(RefreshScope.failed.includes).count
+            if count > 0 {
+                Button { Task { await refresh(.failed) } } label: {
+                    Label(AppLocalization.format("Retry all failed reads (%@)", String(count)),
+                          systemImage: "arrow.clockwise.circle.fill")
+                        .font(.subheadline.bold()).foregroundStyle(WalletColors.warning)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(WalletColors.warning.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
         }
-        .padding(.horizontal, 3)
     }
 
+    private var controls: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Menu {
+                    Picker("Account Overview", selection: $filter) {
+                        ForEach(OverviewFilter.allCases, id: \.self) { item in
+                            Text(AppLocalization.string(item.rawValue)).tag(item)
+                        }
+                    }
+                } label: {
+                    Label(AppLocalization.string(filter.rawValue), systemImage: "line.3.horizontal.decrease.circle")
+                        .font(.headline)
+                }
+                Spacer()
+                Button { sortByName.toggle() } label: {
+                    Label(AppLocalization.string(sortByName ? "Name A–Z" : "Default order"),
+                          systemImage: "arrow.up.arrow.down").font(.subheadline)
+                }
+            }
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(WalletColors.muted)
+                TextField(AppLocalization.string("Search accounts or providers"), text: $search)
+                    .autocorrectionDisabled().submitLabel(.search)
+                if !search.isEmpty {
+                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .accessibilityLabel(Text(AppLocalization.string("Clear search")))
+                }
+            }
+            .padding(12)
+            .background(WalletColors.panelLight, in: RoundedRectangle(cornerRadius: 14))
+        }
+    }
+}
+
+private struct SyncOverview: View {
+    let accounts: [ProviderAccount]
+    @Binding var filter: OverviewFilter
+    @Binding var search: String
+
+    private func count(_ status: OverviewFilter) -> Int {
+        accounts.filter { status.matches($0, search: "") }.count
+    }
+
+    var body: some View {
+        let live = count(.live)
+        let synced = count(.synced)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Account Overview").font(.headline)
+                    Text(AppLocalization.format("%@ accounts", String(accounts.count)))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    Text(AppLocalization.format("%@ live queries", String(live)))
+                        .font(.subheadline)
+                }
+                Spacer()
+                ZStack {
+                    Circle().stroke(WalletColors.mint.opacity(0.18), lineWidth: 9)
+                    Circle().trim(from: 0, to: CGFloat(synced) / CGFloat(max(1, live)))
+                        .stroke(WalletColors.mint, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: "waveform.path.ecg").font(.title).foregroundStyle(WalletColors.mint)
+                }
+                .frame(width: 76, height: 76).padding(6)
+                .accessibilityHidden(true)
+            }
+            HStack(spacing: 6) {
+                tile(.synced, color: WalletColors.mint)
+                tile(.pending, color: WalletColors.blue)
+                tile(.failed, color: WalletColors.warning)
+            }
+        }
+        .padding(18)
+        .foregroundStyle(WalletColors.primaryText)
+        .background(LinearGradient(colors: [WalletColors.accent.opacity(0.18), WalletColors.panel],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 26))
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(WalletColors.stroke))
+    }
+
+    private func tile(_ status: OverviewFilter, color: Color) -> some View {
+        Button {
+            search = ""
+            filter = filter == status ? .all : status
+        } label: {
+            VStack(spacing: 5) {
+                Text(String(count(status))).font(.title2.bold().monospacedDigit()).foregroundStyle(color)
+                Text(AppLocalization.string(status.rawValue)).font(.caption).multilineTextAlignment(.center)
+            }
+            .padding(.vertical, 10).frame(maxWidth: .infinity)
+            .background(color.opacity(filter == status ? 0.22 : 0.07), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(filter == status ? color : .clear))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(filter == status ? .isSelected : [])
+    }
 }
 
 enum HomeBudgetScopeDisplayState: Equatable {
@@ -142,101 +282,125 @@ enum AccountDetailBudgetResetPeriodDisplay {
     }
 }
 
-private struct HomeAccountSnapshotCard: View {
-    let account: ProviderAccount
-    let hasKey: Bool
-
-    private var statusText: String {
-        if !hasKey { return "No key" }
-        if !account.monitoringEnabled { return "Stored only" }
-        if account.lastSyncError != nil { return "Read failed" }
-        if account.isOpenRouterAccount && account.openRouterMetrics == nil { return "Not synced" }
-        return account.lastUpdated == nil ? "Awaiting refresh" : "Synced"
+extension ProviderAccount {
+    func recentBalances(currency: String) -> [Double] {
+        balanceSnapshots.suffix(30).compactMap { snapshot in
+            snapshot.balances.first { $0.currency.uppercased() == currency.uppercased() }?.totalBalance
+        }
     }
+}
 
-    private var statusColor: Color {
-        if !hasKey || !account.monitoringEnabled { return WalletColors.muted }
-        if account.lastSyncError != nil { return WalletColors.warning }
-        if account.isOpenRouterAccount && account.openRouterMetrics == nil { return WalletColors.accent }
-        return account.lastUpdated == nil ? WalletColors.accent : WalletColors.mint
+private struct HomeAccountSnapshotCard: View {
+    @AppStorage("apiwallet.forecastDays") private var warningDays = 3
+    let account: ProviderAccount
+    let isRefreshing: Bool
+    let onRefresh: () -> Void
+
+    private var status: OverviewFilter { OverviewFilter.status(of: account) }
+    private var tint: Color {
+        switch status {
+        case .synced: return WalletColors.mint
+        case .failed: return WalletColors.warning
+        case .pending: return WalletColors.blue
+        default: return WalletColors.muted
+        }
     }
 
     var body: some View {
         WalletCard {
-            VStack(alignment: .leading, spacing: 13) {
-                HStack(spacing: 11) {
-                    ProviderBadge(name: account.name, providerID: account.providerIconID, size: 38)
-                    Text(account.name)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(WalletColors.primaryText)
-                        .lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(AppLocalization.string(statusText))
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(statusColor)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(WalletColors.panelLight, in: Capsule())
+            VStack(alignment: .leading, spacing: 14) {
+                NavigationLink(value: account.id) {
+                    HStack(spacing: 12) {
+                        ProviderBadge(name: account.name, providerID: account.providerIconID, size: 44)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(account.name).font(.headline).foregroundStyle(WalletColors.primaryText)
+                            Text(AppLocalization.string(status.rawValue))
+                                .font(.caption.bold()).foregroundStyle(tint)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(WalletColors.muted)
+                    }
+                    .contentShape(Rectangle())
                 }
-
-                if account.isDeepSeekAccount {
+                .buttonStyle(.plain)
+                readings
+                if account.canRefreshLiveData {
                     Divider().overlay(WalletColors.stroke)
-                    if account.balanceInfos.isEmpty {
-                        Text(AppLocalization.string("Not synced"))
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(WalletColors.muted)
-                    } else {
-                        ForEach(account.balanceInfos) { balance in
-                            HStack {
-                                Text(balance.currency.uppercased())
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(WalletColors.accent)
-                                Spacer()
-                                Text(balance.formattedTotal)
-                                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(WalletColors.primaryText)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.78)
+                    HStack {
+                        if let date = account.lastUpdated {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(AppLocalization.string("Last successful read"))
+                                Text(date.formatted(date: .abbreviated, time: .shortened))
                             }
+                            .font(.caption).foregroundStyle(WalletColors.muted)
                         }
-                    }
-                } else if account.isOpenRouterAccount {
-                    Divider().overlay(WalletColors.stroke)
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(AppLocalization.string("Remaining effective budget"))
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(WalletColors.muted)
-                        Spacer(minLength: 8)
-                        if let remaining = account.openRouterMetrics?.effectiveBudgetRemaining {
-                            Text(remaining, format: .currency(code: "USD"))
-                                .font(.system(size: 18, weight: .semibold, design: .rounded))
-                                .foregroundStyle(WalletColors.primaryText)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.78)
-                        } else {
-                            Text("—")
-                                .font(.system(size: 18, weight: .semibold, design: .rounded))
-                                .foregroundStyle(WalletColors.primaryText)
+                        Spacer()
+                        Button(action: onRefresh) {
+                            Label(AppLocalization.string(status == .failed ? "Retry read" : "Refresh"),
+                                  systemImage: "arrow.clockwise")
+                                .font(.subheadline.bold()).frame(minHeight: 44)
                         }
-                    }
-                    if let metrics = account.openRouterMetrics {
-                        switch HomeBudgetScopeDisplayState(scope: metrics.effectiveBudgetScope) {
-                        case .keyLimit:
-                            Text(AppLocalization.string("Budget applies to this API Key"))
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(WalletColors.muted)
-                        case .notReturned:
-                            Text(AppLocalization.string("Official scope not returned"))
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(WalletColors.muted)
-                        case .hidden:
-                            EmptyView()
-                        }
+                        .disabled(isRefreshing)
                     }
                 }
             }
         }
-        .accessibilityElement(children: .contain)
+    }
+
+    private func metric(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(AppLocalization.string(title)).font(.caption).foregroundStyle(WalletColors.muted)
+            Text(value).font(.system(.title2, design: .rounded, weight: .semibold))
+                .monospacedDigit().foregroundStyle(WalletColors.primaryText)
+        }
+    }
+
+    @ViewBuilder private var readings: some View {
+        if account.isDeepSeekAccount {
+            ForEach(account.balanceInfos) { balance in
+                HStack {
+                    VStack(alignment: .leading, spacing: 6) {
+                        metric(balance.currency.uppercased(), balance.formattedTotal)
+                        if account.forecast(for: balance).warns(within: warningDays) {
+                            Label("Running low", systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption.bold()).foregroundStyle(WalletColors.warning)
+                        }
+                    }
+                    Spacer()
+                    let values = account.recentBalances(currency: balance.currency)
+                    if values.count > 1 {
+                        Chart(values.indices, id: \.self) { index in
+                            LineMark(x: .value("Index", index), y: .value("Balance", values[index]))
+                                .foregroundStyle(WalletColors.accent)
+                        }
+                        .chartXAxis(.hidden).chartYAxis(.hidden)
+                        .chartYScale(domain: .automatic(includesZero: false))
+                        .frame(width: 100, height: 42)
+                        .accessibilityLabel(Text(AppLocalization.string("Recent balances")))
+                    }
+                }
+            }
+        } else if account.isOpenRouterAccount, let metrics = account.openRouterMetrics {
+            let amount = metrics.preferredRemainingAmount
+            let missing = metrics.hasEffectiveBudget || metrics.limit != nil ? "—" : AppLocalization.string("No limit set for this key")
+            metric(metrics.hasEffectiveBudget ? "Remaining effective budget" : "Remaining key limit",
+                   amount?.formatted(.currency(code: "USD")) ?? missing)
+            if metrics.hasEffectiveBudget {
+                switch HomeBudgetScopeDisplayState(scope: metrics.effectiveBudgetScope) {
+                case .keyLimit: Text("Budget applies to this API Key").font(.caption)
+                case .notReturned: Text("Official scope not returned").font(.caption)
+                case .hidden: EmptyView()
+                }
+            }
+        } else if account.isSiliconFlowAccount, let metrics = account.siliconFlowMetrics {
+            metric("totalBalance · Unit not specified",
+                   metrics.totalBalance?.formatted(.number.precision(.fractionLength(0...6))) ?? "—")
+        } else if account.isTogetherAIAccount, let metrics = account.togetherUsageMetrics {
+            metric("Organization usage this month · USD", metrics.totalCostUSD.formatted(.currency(code: "USD")))
+        } else if account.isFireworksAccount, let metrics = account.fireworksUsageMetrics {
+            metric("Total costs for the past 30 days · SELF",
+                   metrics.dailyCosts.isEmpty ? AppLocalization.string("No cost records") : metrics.formattedTotalsByCurrency)
+        }
     }
 }
 
@@ -762,7 +926,7 @@ private struct HomeAccountCard: View {
 
     private var openRouterRemainingText: String {
         guard let metrics = account.openRouterMetrics else { return "Not synced" }
-        guard let remaining = metrics.preferredRemainingAmount else { return metrics.hasEffectiveBudget ? "—" : "No limit set for this key" }
+        guard let remaining = metrics.preferredRemainingAmount else { return metrics.hasEffectiveBudget || metrics.limit != nil ? "—" : "No limit set for this key" }
         return money(remaining)
     }
 
@@ -1305,6 +1469,47 @@ private struct FireworksTrendCard: View {
     }
 }
 
+private struct BalanceOutlook: View {
+    let account: ProviderAccount
+    @AppStorage("apiwallet.forecastDays") private var warningDays = 3
+
+    var body: some View {
+        WalletCard {
+            VStack(alignment: .leading, spacing: 14) {
+                Label("Balance outlook", systemImage: "chart.line.downtrend.xyaxis")
+                    .font(.headline).foregroundStyle(WalletColors.accent)
+                ForEach(account.balanceInfos) { balance in
+                    let forecast = account.forecast(for: balance)
+                    let warning = forecast.warns(within: warningDays)
+                    Divider()
+                    HStack {
+                        Text(balance.currency.uppercased()).font(.headline)
+                        Spacer()
+                        if warning {
+                            Label("Running low", systemImage: "exclamationmark.triangle.fill")
+                                .foregroundStyle(WalletColors.warning).font(.subheadline.bold())
+                        }
+                    }
+                    switch forecast {
+                    case .estimate(let drop, let days):
+                        Text(AppLocalization.format("About %@ days left", days.formatted(.number.precision(.fractionLength(1)))))
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .foregroundStyle(warning ? WalletColors.warning : WalletColors.primaryText)
+                        Text(AppLocalization.format("Average daily decline: %@", drop.formatted(.number.precision(.fractionLength(2...6)))))
+                            .font(.subheadline)
+                    case .depleted: Text("Balance exhausted")
+                    case .stale: Text("Refresh to update this estimate.")
+                    case .insufficient: Text("Needs 3 readings spanning 24 hours since the last increase.")
+                    case .flat: Text("No net decline observed.")
+                    }
+                }
+                Text("Based on up to 7 days of balance changes at the last successful read. Actual usage may vary.")
+                    .font(.footnote).foregroundStyle(WalletColors.muted)
+            }
+        }
+    }
+}
+
 struct UsageView: View {
     @EnvironmentObject private var store: WalletStore
     private let pinnedAccountID: UUID?
@@ -1374,6 +1579,26 @@ struct UsageView: View {
                     )
                 }
                 if pinnedAccountID != nil, let account = selectedAccount {
+                    if account.canRefreshLiveData {
+                        HStack {
+                            if let date = account.lastUpdated {
+                                VStack(alignment: .leading) {
+                                    Text("Last successful read").foregroundStyle(WalletColors.muted)
+                                    Text(date.formatted(date: .abbreviated, time: .shortened))
+                                }.font(.caption)
+                            }
+                            Spacer()
+                            Button {
+                                Task { _ = await store.refreshBalances(scope: .account(account.id)) }
+                            } label: {
+                                Label("Refresh", systemImage: "arrow.clockwise")
+                            }
+                            .buttonStyle(.bordered).disabled(store.isRefreshing)
+                        }
+                    }
+                    if account.isDeepSeekAccount && account.canRefreshLiveData && !account.balanceInfos.isEmpty {
+                        BalanceOutlook(account: account)
+                    }
                     if account.isFireworksAccount {
                         FireworksTrendCard(account: account)
                     } else if account.isOpenRouterAccount {
@@ -1826,6 +2051,7 @@ private struct OpenRouterUsageSummary: View {
 }
 
 struct SettingsView: View {
+    @AppStorage("apiwallet.forecastDays") private var warningDays = 3
     @AppStorage(WalletStore.defaultProviderIDKey) private var defaultProviderID = "openrouter"
     @AppStorage("apiwallet.themeMode") private var themeMode = WalletThemeMode.system.rawValue
     @AppStorage(WalletStore.notificationsEnabledKey) private var notificationsEnabled = false
@@ -1880,14 +2106,41 @@ struct SettingsView: View {
                             Text("Appearance").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
                             Text("Follow the iOS light/dark mode, or use one of the dark themes below.")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
-                            Picker("Appearance", selection: $themeMode) {
-                                ForEach(WalletThemeMode.allCases) { mode in
-                                    Text(mode.title).tag(mode.rawValue)
+                            ForEach(WalletThemeMode.allCases) { mode in
+                                Button {
+                                    themeMode = mode.rawValue
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: mode == .system ? "circle.lefthalf.filled" : mode == .forest ? "leaf.fill" : "moon.stars.fill")
+                                            .foregroundStyle(mode == .forest ? WalletColors.mint : WalletColors.blue)
+                                            .frame(width: 30)
+                                        Text(mode.title).foregroundStyle(WalletColors.primaryText)
+                                        Spacer()
+                                        if themeMode == mode.rawValue {
+                                            Image(systemName: "checkmark.circle.fill")
+                                        }
+                                    }
+                                    .padding(.horizontal, 10).frame(minHeight: 46)
+                                    .background(themeMode == mode.rawValue ? WalletColors.accent.opacity(0.12) : Color.clear,
+                                                in: RoundedRectangle(cornerRadius: 12))
                                 }
+                                .accessibilityAddTraits(themeMode == mode.rawValue ? .isSelected : [])
                             }
-                            .pickerStyle(.menu)
-                            .tint(WalletColors.accent)
                         }
+                    }
+                }
+                SectionHeading(title: "Balance outlook")
+                WalletCard {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Label("In-app warning window", systemImage: "calendar.badge.clock").font(.headline)
+                        Picker("In-app warning window", selection: $warningDays) {
+                            Text("Off").tag(0)
+                            ForEach([1, 3, 7], id: \.self) { days in
+                                Text(AppLocalization.format("%@ d", String(days))).tag(days)
+                            }
+                        }.pickerStyle(.segmented)
+                        Text("Highlights DeepSeek balances projected to run out within this window. No notifications are sent.")
+                            .font(.footnote).foregroundStyle(WalletColors.muted)
                     }
                 }
                 SectionHeading(title: "Low Balance Alert")
@@ -1936,7 +2189,7 @@ struct SettingsView: View {
                         HStack {
                             Text("QuotaNook").font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
                             Spacer()
-                        Text("0.8.0 · Preview").font(.system(size: 12)).foregroundStyle(WalletColors.muted)
+                        Text("0.9.0 · Preview").font(.system(size: 12)).foregroundStyle(WalletColors.muted)
                         }
                         Text("Balance APIs do not provide exact billing-spend data; balance differences are estimation clues only. SiliconFlow's unit is unspecified; Together is Beta organization-level usage and does not represent per-key usage or a payable bill.")
                             .font(.system(size: 11)).foregroundStyle(WalletColors.muted)

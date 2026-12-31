@@ -2,7 +2,7 @@
 
 **A native iOS app for managing AI API provider accounts and keys, reviewing provider-reported balances and usage, and browsing official model catalogs.**
 
-> **Project status:** Preview. The Xcode project currently declares version 0.8.0 (build 9).
+> **Project status:** Preview. The Xcode project currently declares version 0.9.0 (build 10).
 
 **Languages:** [English](README.md) · [简体中文](docs/zh-Hans/README.md)
 
@@ -11,6 +11,9 @@ QuotaNook keeps provider credentials on the device and presents provider-reporte
 ## Features
 
 - Manage multiple provider accounts, edit connection details, and store API keys in the iOS Keychain.
+- Refresh up to three accounts concurrently. DeepSeek estimates days left per currency from at least three readings spanning 24 hours within the past seven days. An increase or missing currency breaks the series. Estimates expire after 24 hours. Set an in-app warning window of 1, 3 (default) or 7 days, or turn it off.
+- Home shows sync status for enabled live accounts. Tap a status count to filter, pull down to refresh, or tap a provider name for details. DeepSeek charts use the last 30 snapshots and keep currencies separate.
+- Search by account or provider, filter live or failed reads, and see refresh progress and the last successful read. Refresh one account or retry all failed live reads across the wallet, including those outside the current search.
 - View supported provider data: DeepSeek balances; OpenRouter key limits, usage, and effective-budget values; SiliconFlow's raw account fields; Together AI organization-level monthly usage (Beta); and Fireworks SELF-scope costs.
 - Browse and search official model catalogs for OpenRouter, DeepSeek, OpenAI, Anthropic, and Google Gemini.
 - Review account-specific history and usage trends where supported.
