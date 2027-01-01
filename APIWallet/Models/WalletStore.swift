@@ -127,6 +127,7 @@ final class WalletStore: ObservableObject {
     private func accountBelongs(to provider: ProviderTemplate, account: ProviderAccount) -> Bool {
         if account.providerID == provider.id { return true }
         switch provider.id {
+        case "groq", "mistral": return false
         case "openrouter": return account.isOpenRouterAccount
         case "deepseek": return account.isDeepSeekAccount
         default: return URL(string: account.baseURL)?.host?.lowercased() == URL(string: provider.baseURL)?.host?.lowercased()

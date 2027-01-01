@@ -648,3 +648,8 @@
 "Remove budget?" = "Remove budget?";
 "Browse official model catalogs, including Groq and Mistral AI." = "Browse official model catalogs, including Groq and Mistral AI.";
 "Keys stay in Keychain. Catalog reads are manual and use matching official HTTPS hosts. Together usage is organization-wide and requires opt-in." = "Keys stay in Keychain. Catalog reads are manual and use matching official HTTPS hosts. Together usage is organization-wide and requires opt-in.";
+"Budget alerts" = "Budget alerts";
+"Budget alerts (%@)" = "Budget alerts (%@)";
+"Add an API account for balances or use Plans for memberships." = "Add an API account for balances or use Plans for memberships.";
+"%@ plans" = "%@ plans";
+"Renewal calendar" = "Renewal calendar";

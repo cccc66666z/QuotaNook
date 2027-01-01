@@ -34,3 +34,10 @@ struct APIBudget: Codable, Equatable {
         return min(1, max(0, NSDecimalNumber(decimal: amount / limit).doubleValue))
     }
 }
+
+extension ProviderAccount {
+    func hasBudgetWarning(at date: Date) -> Bool {
+        guard let budget, let used = budget.spent(for: self, now: date) else { return false }
+        return used >= budget.limit * 0.8
+    }
+}

@@ -9,6 +9,7 @@ enum OverviewFilter: String, CaseIterable {
     case pending = "Awaiting refresh"
     case failed = "Failed reads"
     case stored = "Stored only"
+    case budget = "Budget alerts"
 
     static func status(of account: ProviderAccount) -> Self {
         guard account.canRefreshLiveData else { return .stored }
@@ -26,6 +27,7 @@ enum OverviewFilter: String, CaseIterable {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         guard query.isEmpty || account.name.localizedStandardContains(query) ||
             account.providerIconID.localizedStandardContains(query) else { return false }
+        if self == .budget { return account.hasBudgetWarning(at: Date()) }
         return self == .all || (self == .live && account.canRefreshLiveData) || self == Self.status(of: account)
     }
 }
@@ -48,13 +50,19 @@ struct HomeView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     header
+                    if !store.plans.isEmpty || store.accounts.contains(where: { $0.budget != nil }) {
+                        TimelineView(.everyMinute) { context in
+                            dashboardLinks(now: context.date)
+                        }
+                    }
                     if store.accounts.isEmpty {
                         ContentUnavailableView {
                             Label("No API accounts yet", systemImage: "wallet.pass")
                         } description: {
-                        Text("Only official data from enabled accounts is read; balances and usage are shown separately.")
-                    } actions: {
+                            Text("Add an API account for balances or use Plans for memberships.")
+                        } actions: {
                             Button("Add Account") { showingAdd = true }.buttonStyle(.borderedProminent)
+                            Button("Plans") { store.selectedTab = .plans }
                         }
                     } else {
                         SyncOverview(accounts: store.accounts, filter: $filter, search: $search)
@@ -86,6 +94,42 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .sheet(isPresented: $showingAdd) { AddAccountView() }
+    }
+
+    private func dashboardLinks(now: Date) -> some View {
+        let alerts = store.accounts.filter { $0.hasBudgetWarning(at: now) }.count
+        return VStack(spacing: 10) {
+            if let next = store.plans.min(by: { $0.renewal < $1.renewal }) {
+                let days = next.daysUntilRenewal(from: now)
+                Button { store.selectedTab = .plans } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "calendar.badge.clock")
+                            .foregroundStyle(days <= 7 ? WalletColors.warning : WalletColors.accent)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(AppLocalization.string(days < 0 ? "Review renewal" : "Next renewal"))
+                                .font(.caption).foregroundStyle(WalletColors.muted)
+                            Text(next.name).font(.headline).lineLimit(1)
+                        }
+                        Spacer()
+                        Text(next.renewal, style: .date).font(.subheadline)
+                        Image(systemName: "chevron.right").font(.caption)
+                    }
+                    .padding(14).background(WalletColors.panel, in: RoundedRectangle(cornerRadius: 18))
+                }.buttonStyle(.plain)
+            }
+            if alerts > 0 {
+                Button {
+                    search = ""
+                    filter = filter == .budget ? .all : .budget
+                } label: {
+                    Label(AppLocalization.format("Budget alerts (%@)", String(alerts)),
+                          systemImage: "exclamationmark.circle.fill")
+                        .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(WalletColors.warning)
+                        .background(WalletColors.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
+        }
     }
 
     private var header: some View {

@@ -19,18 +19,29 @@ struct PlansView: View {
                         }
                     } else {
                         let totals = Subscription.monthlyTotals(store.plans)
-                        WalletCard {
-                            VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
                                 Label("Monthly equivalent", systemImage: "calendar")
-                                    .font(.subheadline).foregroundStyle(WalletColors.muted)
-                                ForEach(totals.keys.sorted(), id: \.self) { code in
-                                    Text(totals[code, default: 0], format: .currency(code: code).presentation(.isoCode))
-                                        .font(.system(.title, design: .rounded, weight: .bold))
-                                }
-                                Text("Annual fees are divided by 12. Includes all saved plans.")
-                                    .font(.caption).foregroundStyle(WalletColors.muted)
+                                    .font(.subheadline.bold())
+                                Spacer()
+                                Text(AppLocalization.format("%@ plans", String(store.plans.count)))
+                                    .font(.caption.bold()).padding(.horizontal, 10).padding(.vertical, 6)
+                                    .background(.thinMaterial, in: Capsule())
                             }
+                            ForEach(totals.keys.sorted(), id: \.self) { code in
+                                Text(totals[code, default: 0], format: .currency(code: code).presentation(.isoCode))
+                                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                                    .monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
+                            }
+                            Text("Annual fees are divided by 12. Includes all saved plans.")
+                                .font(.caption).foregroundStyle(WalletColors.muted)
                         }
+                        .padding(20)
+                        .background(LinearGradient(colors: [WalletColors.mint.opacity(0.22), WalletColors.blue.opacity(0.08)],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    in: RoundedRectangle(cornerRadius: 26))
+                        .overlay(RoundedRectangle(cornerRadius: 26).stroke(WalletColors.stroke))
+                        SectionHeading(title: "Renewal calendar")
                         ForEach(store.plans.sorted { $0.renewal < $1.renewal }) { plan in
                             planCard(plan)
                         }
@@ -63,7 +74,12 @@ struct PlansView: View {
         WalletCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(plan.name).font(.headline)
+                    ProviderBadge(name: plan.name, size: 42)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(plan.name).font(.headline)
+                        Text(AppLocalization.string(plan.annual ? "Annual" : "Monthly"))
+                            .font(.caption).foregroundStyle(WalletColors.muted)
+                    }
                     Spacer()
                     Menu {
                         Button("Edit") { editor = plan }
@@ -72,15 +88,14 @@ struct PlansView: View {
                         Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
                     }.accessibilityLabel("Manage plan")
                 }
-                HStack {
-                    Text(plan.price, format: .currency(code: plan.currency).presentation(.isoCode)).bold()
-                    Text(plan.annual ? "Annual" : "Monthly").foregroundStyle(WalletColors.muted)
-                }
+                Text(plan.price, format: .currency(code: plan.currency).presentation(.isoCode))
+                    .font(.system(.title2, design: .rounded, weight: .bold))
+                Divider()
                 TimelineView(.everyMinute) { context in
                     VStack(alignment: .leading, spacing: 8) {
                         let days = plan.daysUntilRenewal(from: context.date)
                         HStack {
-                            Text(days < 0 ? "Review renewal" : "Next renewal")
+                            Text(AppLocalization.string(days < 0 ? "Review renewal" : "Next renewal"))
                             Spacer()
                             Text(plan.renewal, style: .date)
                         }.foregroundStyle(days <= 7 ? WalletColors.warning : WalletColors.muted)
@@ -95,8 +110,9 @@ struct PlansView: View {
                             ProgressView(value: Double(percent), total: 100) {
                                 Text(AppLocalization.format("Remaining: %@%%", String(percent)))
                             }
+                            .tint(percent <= 20 ? WalletColors.warning : WalletColors.mint)
                             if let reset = plan.reset {
-                                Text(reset.formatted()).font(.caption)
+                                Label(reset.formatted(), systemImage: "clock.arrow.circlepath").font(.caption)
                             }
                         } else if plan.remainingPercent != nil {
                             Text("Reset time passed. Update the reading.").foregroundStyle(WalletColors.warning)
@@ -143,7 +159,9 @@ private struct PlanEditor: View {
                         Text("Annual").tag(true)
                     }.pickerStyle(.segmented)
                     HStack {
-                        TextField("Price", text: $price).keyboardType(.decimalPad)
+                        Text("Price")
+                        TextField("Price", text: $price).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+
                         Picker("Currency", selection: $plan.currency) {
                             ForEach(Subscription.currencies, id: \.self) { Text($0) }
                         }

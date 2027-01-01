@@ -73,3 +73,25 @@ final class BudgetTests: XCTestCase {
         }
     }
 }
+
+final class BudgetDashboardTests: XCTestCase {
+    func testWarningStartsAtEightyPercentAndClearsAfterRollover() {
+        let date = Date(timeIntervalSince1970: 1704067200)
+        var account = ProviderAccount(name: "Custom", baseURL: "https://example.org", keychainKey: "fixture", monitoringEnabled: false)
+        account.budget = APIBudget(limit: 100, currency: "EUR", useProvider: false, entered: 79.99, period: "2024-01")
+        XCTAssertFalse(account.hasBudgetWarning(at: date))
+        account.budget?.entered = 80
+        XCTAssertTrue(account.hasBudgetWarning(at: date))
+        XCTAssertFalse(account.hasBudgetWarning(at: date.addingTimeInterval(32 * 86400)))
+    }
+
+    func testTogetherUsesOrganizationPeriodAndRejectsCurrencyMismatch() {
+        let date = Date(timeIntervalSince1970: 1704067200)
+        var account = ProviderAccount(name: "Together", baseURL: "https://api.together.ai", keychainKey: "fixture", monitoringEnabled: true)
+        account.togetherUsageMetrics = TogetherUsageMetrics(billingPeriod: "2024-01", totalCostUSD: 36, lineItemCount: 2)
+        var budget = APIBudget(limit: 40, currency: "USD", useProvider: true, entered: 0, period: "2024-01")
+        XCTAssertEqual(budget.spent(for: account, now: date), 36)
+        budget.currency = "CNY"
+        XCTAssertNil(budget.spent(for: account, now: date))
+    }
+}

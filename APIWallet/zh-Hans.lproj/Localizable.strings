@@ -648,3 +648,8 @@
 "Remove budget?" = "移除预算？";
 "Browse official model catalogs, including Groq and Mistral AI." = "浏览官方模型目录，包含 Groq 和 Mistral AI。";
 "Keys stay in Keychain. Catalog reads are manual and use matching official HTTPS hosts. Together usage is organization-wide and requires opt-in." = "密钥保存在系统钥匙串。模型目录仅在手动刷新时访问对应的官方 HTTPS 主机。Together 用量覆盖整个组织，需主动开启。";
+"Budget alerts" = "预算预警";
+"Budget alerts (%@)" = "预算预警（%@）";
+"Add an API account for balances or use Plans for memberships." = "添加 API 账户查看余额，或前往“套餐”管理会员订阅。";
+"%@ plans" = "%@ 个套餐";
+"Renewal calendar" = "续费日程";

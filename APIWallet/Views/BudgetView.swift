@@ -104,9 +104,13 @@ private struct BudgetEditor: View {
                             ForEach(Subscription.currencies, id: \.self) { Text($0) }
                         }
                     }
-                    TextField("Monthly budget", text: $limit).keyboardType(.decimalPad)
+                    LabeledContent("Monthly budget") {
+                        TextField("0", text: $limit).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    }
                     if !automatic {
-                        TextField("Spend this month", text: $entered).keyboardType(.decimalPad)
+                        LabeledContent("Spend this month") {
+                            TextField("0", text: $entered).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                        }
                     }
                 } header: { Text(account.name) } footer: {
                     Text("Local warning only. Uses UTC months and does not limit API calls.")
