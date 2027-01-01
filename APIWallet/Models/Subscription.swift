@@ -10,8 +10,33 @@ struct Subscription: Identifiable, Codable, Equatable {
     var annual = false
     var renewal = Date()
     var anchorDay: Int?
+    var billingEnabled: Bool?
+    var fiveHour: QuotaReading?
+    var weekly: QuotaReading?
+    // Previous releases stored one unlabelled reading. Keep its original scope.
     var remainingPercent: Int?
     var reset: Date?
+
+    var tracksBilling: Bool { billingEnabled ?? true }
+
+    var readings: [(window: QuotaWindow, reading: QuotaReading)] {
+        var result: [(QuotaWindow, QuotaReading)] = []
+        if let fiveHour { result.append((.fiveHour, fiveHour)) }
+        if let weekly { result.append((.weekly, weekly)) }
+        if let remainingPercent {
+            result.append((.other, QuotaReading(percent: remainingPercent, reset: reset)))
+        }
+        return result
+    }
+
+    func priorityReading(at date: Date) -> (window: QuotaWindow, reading: QuotaReading)? {
+        readings.min { lhs, rhs in
+            let a = lhs.reading.remaining(at: date) ?? 101
+            let b = rhs.reading.remaining(at: date) ?? 101
+            if a != b { return a < b }
+            return (lhs.reading.reset ?? .distantFuture) < (rhs.reading.reset ?? .distantFuture)
+        }
+    }
 
     var monthlyPrice: Decimal { annual ? price / 12 : price }
 
@@ -36,6 +61,34 @@ struct Subscription: Identifiable, Codable, Equatable {
     }
 
     static func monthlyTotals(_ plans: [Self]) -> [String: Decimal] {
-        plans.reduce(into: [:]) { $0[$1.currency, default: 0] += $1.monthlyPrice }
+        plans.filter(\.tracksBilling).reduce(into: [:]) { $0[$1.currency, default: 0] += $1.monthlyPrice }
+    }
+}
+
+enum QuotaWindow: String {
+    case fiveHour = "5 hours"
+    case weekly = "Weekly"
+    case other = "Other quota"
+}
+
+struct QuotaReading: Codable, Equatable {
+    var percent: Int
+    var reset: Date?
+
+    func remaining(at date: Date) -> Int? {
+        guard (0...100).contains(percent), reset.map({ $0 > date }) ?? true else { return nil }
+        return percent
+    }
+
+    func countdown(at date: Date) -> String? {
+        guard let reset, reset > date else { return nil }
+        let minutes = Int(ceil(reset.timeIntervalSince(date) / 60))
+        if minutes >= 1440 {
+            return AppLocalization.format("%@d %@h", String(minutes / 1440), String(minutes / 60 % 24))
+        }
+        if minutes >= 60 {
+            return AppLocalization.format("%@h %@m", String(minutes / 60), String(minutes % 60))
+        }
+        return AppLocalization.format("%@m", String(minutes))
     }
 }

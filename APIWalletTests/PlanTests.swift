@@ -112,3 +112,65 @@ final class DashboardLabelTests: XCTestCase {
         XCTAssertEqual(budget.usageLabel(79.99, locale: locale), "99.9%")
     }
 }
+
+final class QuotaWindowTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1800000000)
+
+    func testExpiryIsIndependentAndDoesNotAssumeFullQuota() {
+        var plan = Subscription()
+        plan.fiveHour = QuotaReading(percent: 0, reset: now.addingTimeInterval(60))
+        plan.weekly = QuotaReading(percent: 42, reset: now.addingTimeInterval(7200))
+        XCTAssertEqual(plan.priorityReading(at: now)?.window, .fiveHour)
+        XCTAssertEqual(plan.fiveHour?.remaining(at: now), 0)
+        let after = now.addingTimeInterval(60)
+        XCTAssertNil(plan.fiveHour?.remaining(at: after))
+        XCTAssertEqual(plan.priorityReading(at: after)?.window, .weekly)
+        XCTAssertEqual(plan.weekly?.remaining(at: after), 42)
+        XCTAssertNil(plan.weekly?.remaining(at: now.addingTimeInterval(7200)))
+    }
+
+    func testExistingGenericReadingRetainsScopeAndBilling() throws {
+        var old = Subscription()
+        old.price = 20
+        old.remainingPercent = 37
+        old.reset = now
+        let data = try JSONEncoder().encode(old)
+        var restored = try JSONDecoder().decode(Subscription.self, from: data)
+        XCTAssertEqual(restored.readings.map(\.window), [.other])
+        XCTAssertTrue(restored.tracksBilling)
+        restored.fiveHour = QuotaReading(percent: 100)
+        restored.weekly = QuotaReading(percent: 77, reset: now)
+        let roundTrip = try JSONDecoder().decode(Subscription.self, from: JSONEncoder().encode(restored))
+        XCTAssertEqual(roundTrip, restored)
+        restored.billingEnabled = false
+        XCTAssertTrue(Subscription.monthlyTotals([restored]).isEmpty)
+    }
+
+    func testManualEntriesValidateAndAllowClearing() {
+        var draft = QuotaDraft(QuotaReading(percent: 12, reset: now))
+        XCTAssertTrue(draft.valid(at: now))
+        draft.text = "25"
+        XCTAssertFalse(draft.valid(at: now))
+        draft.reset = now.addingTimeInterval(60)
+        XCTAssertTrue(draft.valid(at: now))
+        for value in ["-1", "101", "3.5", "hello"] {
+            draft.text = value
+            XCTAssertFalse(draft.valid(at: now))
+        }
+        draft.text = ""
+        XCTAssertNil(draft.reading)
+        XCTAssertTrue(draft.valid(at: now))
+    }
+
+    func testCountdownRoundsUpUntilTheDeadline() {
+        var reading = QuotaReading(percent: 70)
+        XCTAssertNil(reading.countdown(at: now))
+        reading.reset = now.addingTimeInterval(1)
+        XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@m", "1"))
+        reading.reset = now.addingTimeInterval(18000)
+        XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@h %@m", "5", "0"))
+        reading.reset = now.addingTimeInterval(604800)
+        XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@d %@h", "7", "0"))
+        XCTAssertNil(reading.countdown(at: now.addingTimeInterval(604800)))
+    }
+}

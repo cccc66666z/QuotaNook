@@ -36,11 +36,7 @@ struct AccountsView: View {
                         }
                     }
                     modelCatalogEntry
-                    if !store.accounts.isEmpty {
-                        Text("Account balances, key limits, authenticated-subject costs, and organization-level usage remain separate; currencies or units not returned officially are not assumed to be 0.")
-                            .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
-                            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 3)
-                    }
+
                     Spacer(minLength: 14)
                 }
                 .padding(.horizontal, 20)
@@ -90,7 +86,6 @@ struct AccountsView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Accounts").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
-                Text("Manage API keys; tap an account to view data and trends").font(.system(size: 11)).foregroundStyle(WalletColors.muted)
             }
             Spacer()
             Button { showingAdd = true } label: {
@@ -111,17 +106,6 @@ struct AccountsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Image(systemName: "key.horizontal").font(.system(size: 27)).foregroundStyle(WalletColors.accent)
                 Text("No API accounts yet").font(.system(size: 17, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                Text("Add a provider account first. API keys are stored only in the local Keychain.")
-                    .font(.system(size: 12)).foregroundStyle(WalletColors.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button { showingAdd = true } label: {
-                    Label("Add account", systemImage: "plus")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(WalletColors.background)
-                        .padding(.horizontal, 13).padding(.vertical, 10)
-                        .background(WalletColors.accent, in: Capsule())
-                }
-                .buttonStyle(.plain)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
