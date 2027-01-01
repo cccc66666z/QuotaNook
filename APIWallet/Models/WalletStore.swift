@@ -30,6 +30,14 @@ struct RefreshProgress {
 
 @MainActor
 final class WalletStore: ObservableObject {
+    @Published var plans: [Subscription] {
+        didSet {
+            if let data = try? JSONEncoder().encode(plans) {
+                defaults.set(data, forKey: "apiwallet.plans.v1")
+            }
+        }
+    }
+
     @Published var selectedTab: AppTab = .home
     @Published var accounts: [ProviderAccount] {
         didSet { persistAccounts() }
@@ -53,6 +61,9 @@ final class WalletStore: ObservableObject {
     ) {
         self.keychainOperations = keychainOperations
         self.defaults = defaults
+        plans = defaults.data(forKey: "apiwallet.plans.v1").flatMap {
+            try? JSONDecoder().decode([Subscription].self, from: $0)
+        } ?? []
         self.deepSeekRequestSession = deepSeekRequestSession
         if let data = defaults.data(forKey: storageKey),
            let saved = try? JSONDecoder().decode([ProviderAccount].self, from: data) {
@@ -116,6 +127,7 @@ final class WalletStore: ObservableObject {
     private func accountBelongs(to provider: ProviderTemplate, account: ProviderAccount) -> Bool {
         if account.providerID == provider.id { return true }
         switch provider.id {
+        case "groq", "mistral": return false
         case "openrouter": return account.isOpenRouterAccount
         case "deepseek": return account.isDeepSeekAccount
         default: return URL(string: account.baseURL)?.host?.lowercased() == URL(string: provider.baseURL)?.host?.lowercased()
@@ -186,6 +198,7 @@ final class WalletStore: ObservableObject {
         updated.fireworksAccountID = cleanFireworksID
 
         if providerChanged {
+            updated.budget = nil
             updated.balanceInfos = []
             updated.isAvailableForRequests = nil
             updated.lastUpdated = nil

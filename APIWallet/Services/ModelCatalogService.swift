@@ -44,7 +44,7 @@ enum ModelCatalogService {
             request.setValue("application/json", forHTTPHeaderField: "Accept")
 
             switch provider.id {
-            case "deepseek", "openai":
+            case "deepseek", "openai", "groq", "mistral":
                 request.setValue("Bearer \(apiKey ?? "")", forHTTPHeaderField: "Authorization")
             case "anthropic":
                 request.setValue(apiKey, forHTTPHeaderField: "x-api-key")

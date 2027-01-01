@@ -3,6 +3,7 @@ import Foundation
 enum AppTab: String, CaseIterable, Identifiable {
     case home
     case accounts
+    case plans
     case settings
 
     var id: String { rawValue }
@@ -11,6 +12,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "Overview"
         case .accounts: return "Accounts"
+        case .plans: return "Plans"
         case .settings: return "Settings"
         }
     }
@@ -19,12 +21,17 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "square.grid.2x2.fill"
         case .accounts: return "key.horizontal.fill"
+        case .plans: return "calendar.badge.clock"
         case .settings: return "gearshape.fill"
         }
     }
 }
 
 enum AppLocalization {
+    static func count(_ number: Int, singular: String, plural: String) -> String {
+        format(number == 1 ? singular : plural, String(number))
+    }
+
     static func string(_ key: String) -> String {
         NSLocalizedString(key, tableName: "Localizable", bundle: .main, value: key, comment: "")
     }
@@ -277,6 +284,7 @@ struct ProviderAccount: Identifiable, Codable {
     var providerID: String?
     var name: String
     var baseURL: String
+    var budget: APIBudget?
     var keychainKey: String
     var balanceInfos: [BalanceInfo]
     var isAvailableForRequests: Bool?
@@ -370,7 +378,7 @@ struct ProviderAccount: Identifiable, Codable {
 
     var providerIconID: String {
         if let providerID,
-           ["openrouter", "deepseek", "openai", "anthropic", "gemini", "siliconflow", "together", "fireworks"].contains(providerID.lowercased()) {
+           ["openrouter", "deepseek", "openai", "anthropic", "gemini", "groq", "mistral", "siliconflow", "together", "fireworks"].contains(providerID.lowercased()) {
             return providerID.lowercased()
         }
         if isDeepSeekAccount { return "deepseek" }
@@ -421,7 +429,7 @@ struct ProviderAccount: Identifiable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, providerID, name, baseURL, keychainKey, balanceInfos, balance
+        case budget, id, providerID, name, baseURL, keychainKey, balanceInfos, balance
         case isAvailableForRequests, monitoringEnabled, createdAt, lastUpdated, lastSyncError, balanceSnapshots
         case openRouterMetrics, siliconFlowMetrics, togetherUsageMetrics, fireworksAccountID, fireworksUsageMetrics, usageTrendSnapshots
     }
@@ -431,6 +439,7 @@ struct ProviderAccount: Identifiable, Codable {
         id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         name = try container.decode(String.self, forKey: .name)
         baseURL = try container.decode(String.self, forKey: .baseURL)
+        budget = try container.decodeIfPresent(APIBudget.self, forKey: .budget)
         keychainKey = try container.decode(String.self, forKey: .keychainKey)
         providerID = try container.decodeIfPresent(String.self, forKey: .providerID)
             ?? (URL(string: baseURL)?.host?.lowercased() == "api.deepseek.com" ? "deepseek" : nil)
@@ -460,6 +469,7 @@ struct ProviderAccount: Identifiable, Codable {
         try container.encodeIfPresent(providerID, forKey: .providerID)
         try container.encode(name, forKey: .name)
         try container.encode(baseURL, forKey: .baseURL)
+        try container.encodeIfPresent(budget, forKey: .budget)
         try container.encode(keychainKey, forKey: .keychainKey)
         try container.encode(balanceInfos, forKey: .balanceInfos)
         // Keep the old field readable by v0.1 builds if the user temporarily downgrades.
@@ -495,6 +505,8 @@ struct ProviderTemplate: Identifiable, Hashable {
         switch id {
         case "openrouter": return "https://openrouter.ai/api/v1/models"
         case "deepseek": return "https://api.deepseek.com/models"
+        case "groq": return "https://api.groq.com/openai/v1/models"
+        case "mistral": return "https://api.mistral.ai/v1/models"
         case "openai": return "https://api.openai.com/v1/models"
         case "anthropic": return "https://api.anthropic.com/v1/models"
         case "gemini": return "https://generativelanguage.googleapis.com/v1beta/models"
@@ -504,6 +516,8 @@ struct ProviderTemplate: Identifiable, Hashable {
 
     var officialDocsURL: String {
         switch id {
+        case "groq": return "https://console.groq.com/docs/models"
+        case "mistral": return "https://docs.mistral.ai/api/endpoint/models"
         case "openrouter": return "https://openrouter.ai/docs/api-reference/models"
         case "deepseek": return "https://api-docs.deepseek.com/api/list-models/"
         case "openai": return "https://developers.openai.com/api/reference/resources/models/methods/list"
@@ -517,6 +531,8 @@ struct ProviderTemplate: Identifiable, Hashable {
         switch id {
         case "openrouter": return "https://openrouter.ai/settings/keys"
         case "deepseek": return "https://platform.deepseek.com/api_keys"
+        case "groq": return "https://console.groq.com/keys"
+        case "mistral": return "https://console.mistral.ai/api-keys"
         case "openai": return "https://platform.openai.com/api-keys"
         case "anthropic": return "https://console.anthropic.com/settings/keys"
         case "gemini": return "https://aistudio.google.com/apikey"
@@ -532,12 +548,14 @@ struct ProviderTemplate: Identifiable, Hashable {
         .init(id: "openai", name: "OpenAI", baseURL: "https://api.openai.com/v1", symbol: "circle.hexagongrid.fill", tintName: "mint", supportsBalance: false, supportsUsage: false),
         .init(id: "anthropic", name: "Anthropic", baseURL: "https://api.anthropic.com", symbol: "asterisk", tintName: "orange", supportsBalance: false, supportsUsage: false),
         .init(id: "gemini", name: "Google Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta", symbol: "sparkle", tintName: "cyan", supportsBalance: false, supportsUsage: false),
+        .init(id: "groq", name: "Groq", baseURL: "https://api.groq.com/openai/v1", symbol: "bolt.fill", tintName: "orange", supportsBalance: false, supportsUsage: false),
+        .init(id: "mistral", name: "Mistral AI", baseURL: "https://api.mistral.ai/v1", symbol: "wind", tintName: "orange", supportsBalance: false, supportsUsage: false),
         .init(id: "siliconflow", name: "SiliconFlow", baseURL: "https://api.siliconflow.com/v1", symbol: "waveform.path", tintName: "cyan", supportsBalance: false, supportsUsage: true),
         .init(id: "together", name: "Together AI", baseURL: "https://api.together.ai/v1", symbol: "person.3.sequence.fill", tintName: "mint", supportsBalance: false, supportsUsage: true),
         .init(id: "fireworks", name: "Fireworks AI", baseURL: "https://api.fireworks.ai/inference/v1", symbol: "flame.fill", tintName: "orange", supportsBalance: false, supportsUsage: true)
     ]
 
-    static let popularIDs: Set<String> = ["openrouter", "deepseek", "openai", "anthropic", "gemini"]
+    static let popularIDs: Set<String> = ["openrouter", "deepseek", "openai", "anthropic", "gemini", "groq", "mistral"]
     static var popular: [ProviderTemplate] { presets.filter { popularIDs.contains($0.id) } }
     static var otherSupported: [ProviderTemplate] { presets.filter { !popularIDs.contains($0.id) } }
 }

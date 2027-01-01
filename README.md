@@ -24,9 +24,16 @@ Home, balance outlook and settings on the iPhone simulator. The screenshots use 
 
 ## Highlights
 
+The following features are available in source builds after v0.9.0.
+
+- **Subscriptions** — Open Plans to record ChatGPT, Claude, Google AI or a custom membership. Enter the actual price, currency, monthly or annual cycle and next renewal date. Monthly equivalents stay separate by currency. Optional manual quota readings expire at the reset time you enter. Marking a renewal updates only the local schedule.
+- **API budgets** — Open an account and select **Set monthly budget**. Enter cumulative spend manually or use the current OpenRouter key or Together organization reading in USD. Warnings start at 80% and 100%. Each UTC month needs a new reading. Budgets never block requests or change provider billing.
+
+Memberships are local records. QuotaNook does not request browser cookies or read subscription quotas with API keys.
+
 - **Troubleshooting** — Search accounts or providers and filter by sync status. Refresh one account or retry all failed reads, with up to three requests running concurrently.
 - **Balance trends** — DeepSeek charts show the last 30 snapshots by currency. Forecasts need at least three readings spanning 24 hours within the past seven days. An increase or missing currency restarts the series. Estimates expire after 24 hours. Choose an in-app warning window of 1, 3 (default) or 7 days, or turn it off.
-- **Model discovery** — Browse and search official catalogs from OpenRouter, DeepSeek, OpenAI, Anthropic and Google Gemini.
+- **Model discovery** — Browse and search official catalogs from OpenRouter, DeepSeek, OpenAI, Anthropic, Google Gemini, Groq and Mistral AI.
 
 ## Supported data and scope
 
@@ -37,7 +44,7 @@ Home, balance outlook and settings on the iPhone simulator. The screenshots use 
 | SiliconFlow | Official account fields | The public response schema does not specify a currency or unit for these values. |
 | Together AI | Monthly USD usage | Organization-level Beta endpoint; availability depends on the organization. This is not per-key usage. |
 | Fireworks AI | Daily costs | SELF scope for the authenticated principal, grouped by UTC day; not an account balance. |
-| OpenAI, Anthropic, Google Gemini | Model catalogs | Catalog access uses the provider's official API; credentials are required where the API requires them. |
+| OpenAI, Anthropic, Google Gemini, Groq, Mistral AI | Model catalogs | Catalog access uses the provider's official API; credentials are required where the API requires them. |
 
 Model-directory results are held in the current page state and are not persisted. Catalog requests are initiated by the user. Enabled live-data accounts refresh on app launch, when the app returns to the foreground, or after a manual refresh; the app does not schedule background polling.
 

@@ -139,7 +139,7 @@ struct AccountsView: View {
                         .background(WalletColors.panelLight, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Model Directory").font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                        Text("Search OpenRouter, DeepSeek, OpenAI, Anthropic, and Google")
+                        Text("Browse official model catalogs, including Groq and Mistral AI.")
                             .font(.system(size: 10)).foregroundStyle(WalletColors.muted).lineLimit(2)
                     }
                     Spacer(minLength: 4)
