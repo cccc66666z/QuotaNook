@@ -296,6 +296,7 @@ private struct HomeAccountSnapshotCard: View {
                 }
                 .buttonStyle(.plain)
                 readings
+                if let budget = account.budget { BudgetMeter(account: account, budget: budget) }
                 if account.canRefreshLiveData {
                     Divider().overlay(WalletColors.stroke)
                     HStack {

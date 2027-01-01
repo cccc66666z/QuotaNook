@@ -197,6 +197,7 @@ final class WalletStore: ObservableObject {
         updated.fireworksAccountID = cleanFireworksID
 
         if providerChanged {
+            updated.budget = nil
             updated.balanceInfos = []
             updated.isAvailableForRequests = nil
             updated.lastUpdated = nil

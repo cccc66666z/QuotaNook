@@ -135,6 +135,7 @@ struct UsageView: View {
                             .buttonStyle(.bordered).disabled(store.isRefreshing)
                         }
                     }
+                    BudgetView(account: account)
                     if account.isDeepSeekAccount && account.canRefreshLiveData && !account.balanceInfos.isEmpty {
                         BalanceOutlook(account: account)
                     }

@@ -41,7 +41,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Default Provider for New Accounts").font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
-                            Text("The popular list includes only OpenRouter, DeepSeek, OpenAI, Anthropic, and Google.")
+                            Text("Browse official model catalogs, including Groq and Mistral AI.")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             Picker("Default Provider", selection: $defaultProviderID) {
                                 ForEach(ProviderTemplate.popular) { provider in
@@ -129,7 +129,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Label("API Keys Stored in This Device's Keychain", systemImage: "lock.shield")
                             .font(.system(size: 14, weight: .medium)).foregroundStyle(WalletColors.primaryText)
-                        Text("API keys are stored only in this device's Keychain. The model catalog accesses the five providers' official HTTPS APIs only when you manually refresh: the OpenRouter catalog is public; DeepSeek, OpenAI, Anthropic, and Google keys are retrieved only from their corresponding official hosts for the matching account. Keys are not forwarded to custom hosts, and cross-host redirects are blocked. Existing official balance/usage sync for DeepSeek, OpenRouter, SiliconFlow, Together, and Fireworks remains; Together is organization-level data that must be explicitly enabled. The app has no server of its own.")
+                        Text("Keys stay in Keychain. Catalog reads are manual and use matching official HTTPS hosts. Together usage is organization-wide and requires opt-in.")
                             .font(.system(size: 12)).foregroundStyle(WalletColors.muted).fixedSize(horizontal: false, vertical: true)
                     }
                 }

@@ -8,6 +8,7 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* APIWalletApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* APIWalletApp.swift */; };
 		A4999C6C6C7BADF456F5B005 /* Subscription.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4999C6C6C7BADF456F5B005 /* Subscription.swift */; };
+		AE4AFCC7D2A235FD6E1BFE3B /* APIBudget.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE4AFCC7D2A235FD6E1BFE3B /* APIBudget.swift */; };
 		A10000000000000000000002 /* WalletModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* WalletModels.swift */; };
 		A10000000000000000000003 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* KeychainStore.swift */; };
 		A10000000000000000000004 /* WalletStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* WalletStore.swift */; };
@@ -25,6 +26,7 @@
 		AB964FB30BFEBA117C61E237 /* UsageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB964FB30BFEBA117C61E237 /* UsageView.swift */; };
 		A46D63132CDE199A12F7CF77 /* ProviderSummaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = B46D63132CDE199A12F7CF77 /* ProviderSummaries.swift */; };
 		AFA2134D21F2B127EC1BB553 /* PlansView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFA2134D21F2B127EC1BB553 /* PlansView.swift */; };
+		AF51A5B5455A60F8CEC94071 /* BudgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF51A5B5455A60F8CEC94071 /* BudgetView.swift */; };
 		AEF3FFBBC577005F58C1EC3E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEF3FFBBC577005F58C1EC3E /* SettingsView.swift */; };
 		A113F523304C4B301BE9DE99 /* SharedComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113F523304C4B301BE9DE99 /* SharedComponents.swift */; };
 		AD53E1C286EE486EB2560497 /* APIKeyRequestSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD53E1C286EE486EB2560497 /* APIKeyRequestSession.swift */; };
@@ -48,6 +50,7 @@
 /* Begin PBXFileReference section */
 		B10000000000000000000001 /* APIWalletApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIWalletApp.swift; sourceTree = "<group>"; };
 		B4999C6C6C7BADF456F5B005 /* Subscription.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Subscription.swift; sourceTree = "<group>"; };
+		BE4AFCC7D2A235FD6E1BFE3B /* APIBudget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIBudget.swift; sourceTree = "<group>"; };
 		B10000000000000000000002 /* WalletModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletModels.swift; sourceTree = "<group>"; };
 		B10000000000000000000003 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		B10000000000000000000004 /* WalletStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletStore.swift; sourceTree = "<group>"; };
@@ -68,6 +71,7 @@
 		BB964FB30BFEBA117C61E237 /* UsageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageView.swift; sourceTree = "<group>"; };
 		B46D63132CDE199A12F7CF77 /* ProviderSummaries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderSummaries.swift; sourceTree = "<group>"; };
 		BFA2134D21F2B127EC1BB553 /* PlansView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlansView.swift; sourceTree = "<group>"; };
+		BF51A5B5455A60F8CEC94071 /* BudgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetView.swift; sourceTree = "<group>"; };
 		BEF3FFBBC577005F58C1EC3E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B113F523304C4B301BE9DE99 /* SharedComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedComponents.swift; sourceTree = "<group>"; };
 		BD53E1C286EE486EB2560497 /* APIKeyRequestSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIKeyRequestSession.swift; sourceTree = "<group>"; };
@@ -126,6 +130,7 @@
 			isa = PBXGroup;
 			children = (
 				B4999C6C6C7BADF456F5B005 /* Subscription.swift */,
+				BE4AFCC7D2A235FD6E1BFE3B /* APIBudget.swift */,
 				B10000000000000000000002 /* WalletModels.swift */,
 				B10000000000000000000003 /* KeychainStore.swift */,
 				B10000000000000000000004 /* WalletStore.swift */,
@@ -145,6 +150,7 @@
 				BB964FB30BFEBA117C61E237 /* UsageView.swift */,
 				B46D63132CDE199A12F7CF77 /* ProviderSummaries.swift */,
 				BFA2134D21F2B127EC1BB553 /* PlansView.swift */,
+				BF51A5B5455A60F8CEC94071 /* BudgetView.swift */,
 				BEF3FFBBC577005F58C1EC3E /* SettingsView.swift */,
 				B113F523304C4B301BE9DE99 /* SharedComponents.swift */,
 				B10000000000000000000007 /* AddAccountView.swift */,
@@ -242,6 +248,7 @@
 				files = (
 				A10000000000000000000001 /* APIWalletApp.swift in Sources */,
 				A4999C6C6C7BADF456F5B005 /* Subscription.swift in Sources */,
+				AE4AFCC7D2A235FD6E1BFE3B /* APIBudget.swift in Sources */,
 				A10000000000000000000002 /* WalletModels.swift in Sources */,
 				A10000000000000000000003 /* KeychainStore.swift in Sources */,
 				A10000000000000000000004 /* WalletStore.swift in Sources */,
@@ -262,6 +269,7 @@
 				AB964FB30BFEBA117C61E237 /* UsageView.swift in Sources */,
 				A46D63132CDE199A12F7CF77 /* ProviderSummaries.swift in Sources */,
 				AFA2134D21F2B127EC1BB553 /* PlansView.swift in Sources */,
+				AF51A5B5455A60F8CEC94071 /* BudgetView.swift in Sources */,
 				AEF3FFBBC577005F58C1EC3E /* SettingsView.swift in Sources */,
 				A113F523304C4B301BE9DE99 /* SharedComponents.swift in Sources */,
 				A10000000000000000000007 /* AddAccountView.swift in Sources */,

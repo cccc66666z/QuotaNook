@@ -41,7 +41,7 @@ struct ModelDirectoryView: View {
                                 .font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.muted)
                         }
                     }
-                    Text("Search the official model catalogs of five popular providers.")
+                    Text("Browse official model catalogs, including Groq and Mistral AI.")
                         .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
