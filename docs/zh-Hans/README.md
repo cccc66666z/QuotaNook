@@ -1,6 +1,4 @@
-<img src="../../APIWallet/Assets.xcassets/AppIcon.appiconset/QuotaNook-AppIcon-1024.png" width="88" alt="QuotaNook">
-
-# QuotaNook
+![QuotaNook](../assets/quota-nook.svg)
 
 [![iOS CI](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml/badge.svg?branch=main)](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml)
 [![Release](https://img.shields.io/github/v/release/cccc66666z/QuotaNook)](https://github.com/cccc66666z/QuotaNook/releases/latest)
@@ -10,7 +8,13 @@
 
 在 iPhone 和 iPad 上集中查看 AI 服务商的余额、Key 额度和用量。密钥存入系统钥匙串，请求从设备直达服务商官方接口。
 
-**[下载最新版本](https://github.com/cccc66666z/QuotaNook/releases/latest)** · [更新日志](https://github.com/cccc66666z/QuotaNook/releases) · [贡献指南](CONTRIBUTING.md)
+**[下载最新版本](https://github.com/cccc66666z/QuotaNook/releases/latest)** · [更新日志](https://github.com/cccc66666z/QuotaNook/releases) · [贡献指南](CONTRIBUTING.md) · [安全报告](SECURITY.md)
+
+<img src="../assets/screenshots/zh-Hans-home.webp" width="31%" alt="账户概览">
+<img src="../assets/screenshots/zh-Hans-detail.webp" width="31%" alt="余额预测">
+<img src="../assets/screenshots/zh-Hans-settings.webp" width="31%" alt="预警与外观">
+
+首页、余额预测与设置。截图来自 iPhone 模拟器，使用示例数据，未保存真实密钥。
 
 ## 开始使用
 

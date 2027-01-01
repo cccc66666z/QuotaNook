@@ -6,6 +6,8 @@
 
 英文文档是维护时的原始版本；简体中文内容与英文文档配套更新。使用 GitHub 社区模板时，可在 Issue 表单选择名称带“简体中文”的选项；也可以查看[简体中文缺陷报告表单](../../.github/ISSUE_TEMPLATE/bug_report.zh-Hans.yml)和[简体中文功能建议表单](../../.github/ISSUE_TEMPLATE/feature_request.zh-Hans.yml)。
 
+如果怀疑存在安全漏洞，请先阅读[安全报告指南](SECURITY.md)。
+
 ## Issues
 
 提交前，请先检查是否已有相同问题或讨论。对于可复现的问题，请使用[缺陷报告模板](../../.github/ISSUE_TEMPLATE/bug_report.zh-Hans.yml)。对于功能想法，请使用[功能建议模板](../../.github/ISSUE_TEMPLATE/feature_request.zh-Hans.yml)。

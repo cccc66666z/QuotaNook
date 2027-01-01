@@ -1,6 +1,4 @@
-<img src="APIWallet/Assets.xcassets/AppIcon.appiconset/QuotaNook-AppIcon-1024.png" width="88" alt="QuotaNook">
-
-# QuotaNook
+![QuotaNook](docs/assets/quota-nook.svg)
 
 [![iOS CI](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml/badge.svg?branch=main)](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml)
 [![Release](https://img.shields.io/github/v/release/cccc66666z/QuotaNook)](https://github.com/cccc66666z/QuotaNook/releases/latest)
@@ -10,7 +8,13 @@
 
 Track AI provider balances, key limits and usage on iPhone and iPad. QuotaNook stores keys in the iOS Keychain and connects directly to official provider APIs.
 
-**[Download the latest release](https://github.com/cccc66666z/QuotaNook/releases/latest)** · [Release notes](https://github.com/cccc66666z/QuotaNook/releases) · [Contribute](CONTRIBUTING.md)
+**[Download the latest release](https://github.com/cccc66666z/QuotaNook/releases/latest)** · [Release notes](https://github.com/cccc66666z/QuotaNook/releases) · [Contribute](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
+
+<img src="docs/assets/screenshots/en-home.webp" width="31%" alt="Account overview">
+<img src="docs/assets/screenshots/en-detail.webp" width="31%" alt="Balance outlook">
+<img src="docs/assets/screenshots/en-settings.webp" width="31%" alt="Alerts and appearance">
+
+Home, balance outlook and settings on the iPhone simulator. The screenshots use sample data with no API keys saved.
 
 ## Quick start
 
