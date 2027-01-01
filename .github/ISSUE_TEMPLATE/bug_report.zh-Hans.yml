@@ -7,6 +7,8 @@ body:
   - type: markdown
     attributes:
       value: |
+        如怀疑存在安全漏洞，请先阅读[安全报告指南](https://github.com/cccc66666z/QuotaNook/security/policy)，不要在这里公开细节。
+
         提交前请检查是否已有相同问题。请勿填写 API Key、账户凭据或未经脱敏的服务商响应。截图和日志中的敏感信息也应先脱敏。
   - type: textarea
     id: observed-behavior

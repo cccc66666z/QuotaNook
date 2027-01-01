@@ -1,23 +1,32 @@
-# QuotaNook
+![QuotaNook](docs/assets/quota-nook.svg)
 
-**A native iOS app for managing AI API provider accounts and keys, reviewing provider-reported balances and usage, and browsing official model catalogs.**
+[![iOS CI](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml/badge.svg?branch=main)](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml)
+[![Release](https://img.shields.io/github/v/release/cccc66666z/QuotaNook)](https://github.com/cccc66666z/QuotaNook/releases/latest)
+[![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 
-> **Project status:** Preview. The Xcode project currently declares version 0.9.0 (build 10).
+**English** · [简体中文](docs/zh-Hans/README.md)
 
-**Languages:** [English](README.md) · [简体中文](docs/zh-Hans/README.md)
+Track AI provider balances, key limits and usage on iPhone and iPad. QuotaNook stores keys in the iOS Keychain and connects directly to official provider APIs.
 
-QuotaNook keeps provider credentials on the device and presents provider-reported data according to its source and scope. It is not a billing system and does not combine unlike balances, limits, and usage into a single account total.
+**[Download the latest release](https://github.com/cccc66666z/QuotaNook/releases/latest)** · [Release notes](https://github.com/cccc66666z/QuotaNook/releases) · [Contribute](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
 
-## Features
+<img src="docs/assets/screenshots/en-home.webp" width="31%" alt="Account overview">
+<img src="docs/assets/screenshots/en-detail.webp" width="31%" alt="Balance outlook">
+<img src="docs/assets/screenshots/en-settings.webp" width="31%" alt="Alerts and appearance">
 
-- Manage multiple provider accounts, edit connection details, and store API keys in the iOS Keychain.
-- Refresh up to three accounts concurrently. DeepSeek estimates days left per currency from at least three readings spanning 24 hours within the past seven days. An increase or missing currency breaks the series. Estimates expire after 24 hours. Set an in-app warning window of 1, 3 (default) or 7 days, or turn it off.
-- Home shows sync status for enabled live accounts. Tap a status count to filter, pull down to refresh, or tap a provider name for details. DeepSeek charts use the last 30 snapshots and keep currencies separate.
-- Search by account or provider, filter live or failed reads, and see refresh progress and the last successful read. Refresh one account or retry all failed live reads across the wallet, including those outside the current search.
-- View supported provider data: DeepSeek balances; OpenRouter key limits, usage, and effective-budget values; SiliconFlow's raw account fields; Together AI organization-level monthly usage (Beta); and Fireworks SELF-scope costs.
-- Browse and search official model catalogs for OpenRouter, DeepSeek, OpenAI, Anthropic, and Google Gemini.
-- Review account-specific history and usage trends where supported.
-- Use the system appearance or either of the app's two dark themes.
+Home, balance outlook and settings on the iPhone simulator. The screenshots use sample data with no API keys saved.
+
+## Quick start
+
+1. Use a device running iOS or iPadOS 17 or later. Download the unsigned IPA from the release assets and sign it before installing, or run the app from Xcode using the instructions below.
+2. Tap **+** on Home, select a provider and enter your account details. Enable live queries for accounts you want to refresh automatically.
+3. Pull down to refresh and tap an account name for details. Balances, key limits and organization usage appear separately. Each currency has its own reading.
+
+## Highlights
+
+- **Troubleshooting** — Search accounts or providers and filter by sync status. Refresh one account or retry all failed reads, with up to three requests running concurrently.
+- **Balance trends** — DeepSeek charts show the last 30 snapshots by currency. Forecasts need at least three readings spanning 24 hours within the past seven days. An increase or missing currency restarts the series. Estimates expire after 24 hours. Choose an in-app warning window of 1, 3 (default) or 7 days, or turn it off.
+- **Model discovery** — Browse and search official catalogs from OpenRouter, DeepSeek, OpenAI, Anthropic and Google Gemini.
 
 ## Supported data and scope
 
@@ -45,16 +54,18 @@ Model-directory results are held in the current page state and are not persisted
 - Open `APIWallet.xcodeproj` in Xcode and select the shared `APIWallet` scheme to build and run the app.
 - The shared scheme includes the `APIWalletTests` unit-test target. Run the scheme's Test action in Xcode to execute the regression tests on a configured simulator or device.
 
-## Repository layout
+## Code map
 
-```text
-APIWallet/                 App entry point, models, views, and asset catalog
-APIWallet.xcodeproj/       Xcode project and shared scheme
-APIWalletTests/            Regression tests
-```
+QuotaNook is the product name. The Xcode project, app module and shared scheme use `APIWallet`.
+
+| Directory | Where to look |
+| --- | --- |
+| [`APIWallet/Views/`](APIWallet/Views/) | Home, accounts, usage, model directory and settings |
+| [`APIWallet/Models/`](APIWallet/Models/) | Account data, forecasts, Keychain and refresh coordination |
+| [`APIWallet/Services/`](APIWallet/Services/) | Provider clients, request policies and local notifications |
+| [`APIWalletTests/`](APIWalletTests/) | Regression tests and local fixtures grouped by feature |
+| [`.github/workflows/`](.github/workflows/) | Simulator CI and unsigned device packaging |
 
 ## License
 
-QuotaNook is licensed under the GNU General Public License, version 3 (GPL-3.0-only). The standard text published by the Free Software Foundation is included in [`LICENSE`](LICENSE). No project-specific copyright holder or source-file license header has been added.
-
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for contribution guidelines and [`LICENSE`](LICENSE) for the license terms.
+[GNU General Public License v3.0 only](LICENSE) (GPL-3.0-only).

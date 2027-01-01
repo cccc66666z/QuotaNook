@@ -4,6 +4,8 @@ Thank you for your interest in improving QuotaNook. Use GitHub issues to report 
 
 **Languages:** English · [简体中文](docs/zh-Hans/CONTRIBUTING.md)
 
+For suspected vulnerabilities, follow the [security reporting guide](SECURITY.md) before opening an issue.
+
 ## Issues
 
 Before opening an issue, check whether it has already been reported or discussed. Use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.yml) for reproducible problems and the [feature request template](.github/ISSUE_TEMPLATE/feature_request.yml) for ideas.

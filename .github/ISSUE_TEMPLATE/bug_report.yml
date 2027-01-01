@@ -7,6 +7,8 @@ body:
   - type: markdown
     attributes:
       value: |
+        For suspected vulnerabilities, read the [security guide](https://github.com/cccc66666z/QuotaNook/security/policy) before sharing any details.
+
         Before submitting, check whether this issue has already been reported. Do not include API keys, account credentials, or unredacted provider responses. Redact sensitive details from screenshots and logs.
   - type: textarea
     id: observed-behavior
