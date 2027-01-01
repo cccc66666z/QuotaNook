@@ -113,7 +113,7 @@ private struct BudgetEditor: View {
                             TextField("0", text: $entered).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                         }
                     }
-                } header: { Text(account.name) } footer: {
+                } header: { Text(account.displayName) } footer: {
                     Text("Local warning only. Uses UTC months and does not limit API calls.")
                 }
                 if account.budget != nil {

@@ -106,12 +106,22 @@ final class WalletStore: ObservableObject {
 
     /// 只为模型目录读取属于该厂商且 Base URL 主机精确匹配官方主机的 Key。
     /// 目录调用由用户手动触发；自定义端点的密钥不会被转发到官方或其他主机。
-    func catalogAPIKey(for provider: ProviderTemplate) -> String? {
+    var openAICatalogAccounts: [ProviderAccount] {
+        accounts.filter {
+            guard let url = URL(string: $0.baseURL), let base = URL(string: "https://api.openai.com") else { return false }
+            return ($0.providerID == nil || $0.providerID == "openai") && OfficialHTTPSOrigin.matches(url, expected: base)
+        }
+    }
+
+    func catalogAPIKey(for provider: ProviderTemplate, accountID: UUID? = nil) -> String? {
         guard provider.catalogRequiresAPIKey,
               let officialURL = URL(string: provider.baseURL),
               let officialHost = officialURL.host?.lowercased() else { return nil }
 
-        for account in accounts {
+        let candidates = provider.id == "openai" ? openAICatalogAccounts : accounts
+        if provider.id == "openai" && candidates.count > 1 && accountID == nil { return nil }
+        for account in candidates {
+            if let accountID, account.id != accountID { continue }
             guard let accountURL = URL(string: account.baseURL),
                   accountURL.scheme?.lowercased() == "https",
                   accountURL.port == nil || accountURL.port == 443,
@@ -134,13 +144,13 @@ final class WalletStore: ObservableObject {
         }
     }
 
-    func addAccount(name: String, baseURL: String, apiKey: String, providerID: String?, monitoringEnabled: Bool, fireworksAccountID: String? = nil) throws {
+    func addAccount(name: String, baseURL: String, apiKey: String, providerID: String?, space: AccountSpace? = nil, monitoringEnabled: Bool, fireworksAccountID: String? = nil) throws {
         let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let keychainKey = UUID().uuidString
         if !trimmedKey.isEmpty {
             try KeychainStore.save(trimmedKey, for: keychainKey, using: keychainOperations)
         }
-        let account = ProviderAccount(
+        var account = ProviderAccount(
             providerID: providerID,
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
             baseURL: baseURL.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -148,6 +158,7 @@ final class WalletStore: ObservableObject {
             monitoringEnabled: monitoringEnabled,
             fireworksAccountID: fireworksAccountID?.trimmingCharacters(in: .whitespacesAndNewlines)
         )
+        account.space = providerID == "openai" ? space : nil
         accounts.insert(account, at: 0)
     }
 
@@ -162,6 +173,7 @@ final class WalletStore: ObservableObject {
         baseURL: String,
         apiKey: String,
         providerID: String?,
+        space: AccountSpace? = nil,
         monitoringEnabled: Bool,
         fireworksAccountID: String?,
         removeAPIKey: Bool = false
@@ -194,6 +206,7 @@ final class WalletStore: ObservableObject {
         updated.name = cleanName
         updated.baseURL = cleanBaseURL
         updated.providerID = providerID
+        updated.space = providerID == "openai" ? (updated.space ?? space) : nil
         updated.monitoringEnabled = monitoringEnabled
         updated.fireworksAccountID = cleanFireworksID
 

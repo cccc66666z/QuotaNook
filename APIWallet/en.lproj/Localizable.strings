@@ -673,3 +673,12 @@
 "Enter 0–100" = "Enter 0–100";
 "Reset time passed" = "Reset time passed";
 "Clear reset time" = "Clear reset time";
+"Personal" = "Personal";
+"Work" = "Work";
+"Unconfirmed" = "Unconfirmed";
+"Other plans" = "Other plans";
+"OpenAI workspace" = "OpenAI workspace";
+"Choose workspace" = "Choose workspace";
+"Choose account" = "Choose account";
+"API account" = "API account";
+"Saving does not test your key. Enabled accounts refresh on launch, foreground and manual refresh." = "Saving does not test your key. Enabled accounts refresh on launch, foreground and manual refresh.";

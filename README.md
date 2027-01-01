@@ -29,6 +29,8 @@ The following features are available in source builds after v0.9.0.
 - **Subscription quotas** — Record remaining percentages and reset times for 5-hour, weekly or other limits. Home shows the lowest active reading per plan. Plans shows every window and marks expired readings for review. Billing and renewals are optional.
 - **API budgets** — Open an account and select **Set monthly budget**. Enter cumulative spend manually or use the current OpenRouter key or Together organization reading in USD. Warnings start at 80% and 100%. Each UTC month needs a new reading. Budgets never block requests or change provider billing.
 
+For ChatGPT, add separate Personal and Work records. Older records stay unconfirmed until you choose a workspace. OpenAI API keys are managed separately in Accounts. Choose the exact API account before fetching its model list.
+
 Memberships are local records. QuotaNook does not request browser cookies or read subscription quotas with API keys.
 
 - **Troubleshooting** — Search accounts or providers and filter by sync status. Refresh one account or retry all failed reads, with up to three requests running concurrently.

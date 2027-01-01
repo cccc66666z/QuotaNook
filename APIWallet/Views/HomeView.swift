@@ -97,14 +97,14 @@ struct HomeView: View {
             ForEach(store.plans) { plan in
                 if let item = plan.priorityReading(at: now) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(plan.name).font(.headline)
+                        Text(plan.displayName).font(.headline)
                         QuotaRow(window: item.window, reading: item.reading, now: now)
                     }
                     .padding(14)
                     .background(WalletColors.panel, in: RoundedRectangle(cornerRadius: 18))
                 } else {
                     HStack {
-                        Text(plan.name).font(.headline)
+                        Text(plan.displayName).font(.headline)
                         Spacer()
                         if plan.tracksBilling {
                             Text("Next renewal")
@@ -327,7 +327,7 @@ private struct HomeAccountSnapshotCard: View {
                     HStack(spacing: 12) {
                         ProviderBadge(name: account.name, providerID: account.providerIconID, size: 44)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(account.name).font(.headline).foregroundStyle(WalletColors.primaryText)
+                            Text(account.displayName).font(.headline).foregroundStyle(WalletColors.primaryText)
                             Text(AppLocalization.string(status.rawValue))
                                 .font(.caption.bold()).foregroundStyle(tint)
                         }

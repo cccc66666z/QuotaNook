@@ -24,13 +24,19 @@ struct PlansView: View {
                                 }
                             }
                         }
-                        let totals = Subscription.monthlyTotals(store.plans)
-                        if !totals.isEmpty {
+                        if store.plans.contains(where: { $0.tracksBilling }) {
                             WalletCard {
                                 DisclosureGroup("Monthly equivalent") {
-                                    ForEach(totals.keys.sorted(), id: \.self) { code in
-                                        Text(totals[code, default: 0], format: .currency(code: code).presentation(.isoCode))
-                                            .font(.headline.monospacedDigit()).padding(.top, 8)
+                                    ForEach(AccountSpace.allCases, id: \.self) { group in
+                                        let totals = Subscription.monthlyTotals(store.plans.filter { $0.group == group })
+                                        ForEach(totals.keys.sorted(), id: \.self) { code in
+                                            HStack {
+                                                Text(AppLocalization.string(group.rawValue))
+                                                Spacer()
+                                                Text(totals[code, default: 0], format: .currency(code: code).presentation(.isoCode))
+                                                    .monospacedDigit()
+                                            }.padding(.top, 8)
+                                        }
                                     }
                                 }
                             }
@@ -72,7 +78,14 @@ private struct PlanQuotaCard: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
                     ProviderBadge(name: plan.name, size: 40)
-                    Text(plan.name).font(.headline)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(plan.name).font(.headline)
+                        if plan.group != .other {
+                            Label(AppLocalization.string(plan.group.rawValue),
+                                  systemImage: plan.group == .work ? "briefcase.fill" : "person.fill")
+                                .font(.caption.bold()).foregroundStyle(plan.group == .work ? WalletColors.blue : WalletColors.accent)
+                        }
+                    }
                     Spacer()
                     Button(action: edit) {
                         Image(systemName: "pencil").font(.headline)

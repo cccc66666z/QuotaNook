@@ -8,6 +8,7 @@ struct AddAccountView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("apiwallet.defaultProviderID") private var defaultProviderID = "openrouter"
 
+    @State private var space: AccountSpace?
     @State private var selectedID: String
     @State private var name: String
     @State private var endpoint: String
@@ -20,6 +21,7 @@ struct AddAccountView: View {
 
     init(account: ProviderAccount? = nil) {
         accountToEdit = account
+        _space = State(initialValue: account?.space)
         let providerID: String
         if let id = account?.providerID, ProviderTemplate.presets.contains(where: { $0.id == id }) {
             providerID = id
@@ -76,6 +78,13 @@ struct AddAccountView: View {
                                     applyTemplate(newValue)
                                 }
                                 Divider().overlay(WalletColors.stroke)
+                                if selectedID == "openai" {
+                                    if let original = accountToEdit?.space {
+                                        LabeledContent("OpenAI workspace", value: AppLocalization.string(original.rawValue))
+                                    } else {
+                                        SpacePicker(space: $space)
+                                    }
+                                }
                                 fieldLabel("Display name")
                                 TextField("For example: My OpenAI", text: $name)
                                     .textInputAutocapitalization(.words)
@@ -177,7 +186,7 @@ struct AddAccountView: View {
                                 .background(WalletColors.accent, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                         }
                         .buttonStyle(.plain)
-                        Text("The key is not tested when saved. Live data is queried only when you manually refresh and is stored on this device.")
+                        Text("Saving does not test your key. Enabled accounts refresh on launch, foreground and manual refresh.")
                             .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -264,6 +273,10 @@ struct AddAccountView: View {
             errorMessage = AppLocalization.string("Enter a valid HTTPS API Base URL. HTTP URLs are not accepted to protect your key.")
             return
         }
+        if selectedID == "openai", space == nil {
+            errorMessage = AppLocalization.string("Choose workspace")
+            return
+        }
         if selectedID == "deepseek", url.host?.lowercased() != "api.deepseek.com" {
             errorMessage = AppLocalization.string("DeepSeek balance sync supports only the official host api.deepseek.com.")
             return
@@ -301,6 +314,7 @@ struct AddAccountView: View {
                     baseURL: cleanEndpoint,
                     apiKey: apiKey,
                     providerID: selectedProviderID,
+                    space: selectedID == "openai" ? space : nil,
                     monitoringEnabled: monitoringEnabled,
                     fireworksAccountID: cleanFireworksID,
                     removeAPIKey: removeExistingKey
@@ -311,6 +325,7 @@ struct AddAccountView: View {
                     baseURL: cleanEndpoint,
                     apiKey: apiKey,
                     providerID: selectedProviderID,
+                    space: selectedID == "openai" ? space : nil,
                     monitoringEnabled: monitoringEnabled,
                     fireworksAccountID: cleanFireworksID
                 )

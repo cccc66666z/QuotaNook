@@ -33,10 +33,12 @@ struct PlanEditor: View {
     @State private var confirmDelete = false
     @State private var showOther: Bool
     let existing: Bool
+    let originalSpace: AccountSpace?
     let save: (Subscription?) -> Void
 
     init(plan: Subscription, existing: Bool, save: @escaping (Subscription?) -> Void) {
         self.existing = existing
+        originalSpace = plan.space
         self.save = save
         _plan = State(initialValue: plan)
         _price = State(initialValue: plan.price.formatted(.number.grouping(.never)))
@@ -55,6 +57,7 @@ struct PlanEditor: View {
     private var valid: Bool {
         let now = Date()
         return !plan.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            (!plan.isOpenAI || plan.space != nil) &&
             (existing || plan.tracksBilling || [short, weekly, other].contains { $0.reading != nil }) &&
             (!plan.tracksBilling || amount != nil) &&
             [short, weekly, other].allSatisfy { $0.valid(at: now) }
@@ -67,12 +70,20 @@ struct PlanEditor: View {
                     HStack {
                         TextField("Plan name", text: $plan.name)
                         Menu {
-                            ForEach(Subscription.presets, id: \.self) { name in
-                                Button(name) { plan.name = name }
+                            ForEach(Subscription.presets.filter { originalSpace == nil || $0.hasPrefix("ChatGPT") }, id: \.self) { name in
+                                Button(name) {
+                                    plan.name = name
+                                    if originalSpace == nil { plan.space = nil }
+                                }
                             }
                         } label: {
                             Image(systemName: "chevron.up.chevron.down").frame(width: 36, height: 36)
                         }.accessibilityLabel("Choose a preset")
+                    }
+                    if let originalSpace {
+                        LabeledContent("OpenAI workspace", value: AppLocalization.string(originalSpace.rawValue))
+                    } else if plan.isOpenAI || plan.space != nil {
+                        SpacePicker(space: $plan.space)
                     }
                 }
                 Section("Manual quota") {

@@ -54,3 +54,15 @@ struct ProviderBadge: View {
 func pageTitle(_ title: String) -> some View {
     Text(AppLocalization.string(title)).font(.system(size: 25, weight: .bold)).foregroundStyle(WalletColors.primaryText)
 }
+
+struct SpacePicker: View {
+    @Binding var space: AccountSpace?
+
+    var body: some View {
+        Picker("OpenAI workspace", selection: $space) {
+            Text("Choose workspace").tag(nil as AccountSpace?)
+            Text("Personal").tag(AccountSpace.personal as AccountSpace?)
+            Text("Work").tag(AccountSpace.work as AccountSpace?)
+        }.pickerStyle(.menu)
+    }
+}

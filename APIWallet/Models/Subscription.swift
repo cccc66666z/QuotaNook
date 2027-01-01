@@ -1,7 +1,7 @@
 import Foundation
 
 struct Subscription: Identifiable, Codable, Equatable {
-    static let presets = ["ChatGPT Plus", "ChatGPT Pro", "Claude Pro", "Claude Max", "Google AI Pro", "Google AI Ultra"]
+    static let presets = ["ChatGPT Plus", "ChatGPT Pro", "ChatGPT Business", "ChatGPT Enterprise", "Claude Pro", "Claude Max", "Google AI Pro", "Google AI Ultra"]
     static let currencies = ["USD", "CNY", "EUR", "GBP", "JPY", "HKD", "TWD", "CAD", "AUD", "INR", "KRW", "SGD"]
     var id = UUID()
     var name = "ChatGPT Plus"
@@ -10,6 +10,13 @@ struct Subscription: Identifiable, Codable, Equatable {
     var annual = false
     var renewal = Date()
     var anchorDay: Int?
+    var space: AccountSpace?
+    var isOpenAI: Bool {
+        ["chatgpt", "openai", "codex", "gpt", "opai"].contains { name.localizedCaseInsensitiveContains($0) }
+    }
+
+    var group: AccountSpace { space ?? (isOpenAI ? .unassigned : .other) }
+    var displayName: String { group.labelled(name) }
     var billingEnabled: Bool?
     var fiveHour: QuotaReading?
     var weekly: QuotaReading?
@@ -90,5 +97,16 @@ struct QuotaReading: Codable, Equatable {
             return AppLocalization.format("%@h %@m", String(minutes / 60), String(minutes % 60))
         }
         return AppLocalization.format("%@m", String(minutes))
+    }
+}
+
+enum AccountSpace: String, Codable, CaseIterable {
+    case personal = "Personal"
+    case work = "Work"
+    case unassigned = "Unconfirmed"
+    case other = "Other plans"
+
+    func labelled(_ name: String) -> String {
+        self == .other ? name : name + " · " + AppLocalization.string(rawValue)
     }
 }

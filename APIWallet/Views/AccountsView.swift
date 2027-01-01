@@ -203,7 +203,7 @@ private struct AccountListCard: View {
                     HStack(spacing: 11) {
                         ProviderBadge(name: account.name, providerID: account.providerIconID, size: 38)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(account.name)
+                            Text(account.displayName)
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(WalletColors.primaryText)
                                 .lineLimit(1)

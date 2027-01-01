@@ -1,3 +1,4 @@
+import Security
 import XCTest
 @testable import APIWallet
 
@@ -172,5 +173,55 @@ final class QuotaWindowTests: XCTestCase {
         reading.reset = now.addingTimeInterval(604800)
         XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@d %@h", "7", "0"))
         XCTAssertNil(reading.countdown(at: now.addingTimeInterval(604800)))
+    }
+}
+
+final class WorkspaceIsolationTests: XCTestCase {
+    func testPersonalAndWorkKeepIndependentWindowsAndCosts() throws {
+        var personal = Subscription()
+        XCTAssertEqual(personal.group, .unassigned)
+        personal.space = .personal
+        personal.price = 20
+        personal.fiveHour = QuotaReading(percent: 35)
+        var work = Subscription()
+        work.space = .work
+        work.price = 30
+        work.weekly = QuotaReading(percent: 82)
+        let data = try JSONEncoder().encode([personal, work])
+        let saved = try JSONDecoder().decode([Subscription].self, from: data)
+        XCTAssertNotEqual(saved[0].id, saved[1].id)
+        XCTAssertNotEqual(saved[0].displayName, saved[1].displayName)
+        XCTAssertNil(saved[0].weekly)
+        XCTAssertNil(saved[1].fiveHour)
+        XCTAssertEqual(Subscription.monthlyTotals(saved.filter { $0.group == .personal }), ["USD": 20])
+        XCTAssertEqual(Subscription.monthlyTotals(saved.filter { $0.group == .work }), ["USD": 30])
+    }
+
+    @MainActor
+    func testCatalogNeverFallsBackToAnotherWorkspace() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let keys = KeychainStore.Operations(
+            add: { _ in errSecSuccess }, update: { _, _ in errSecSuccess },
+            delete: { _ in errSecSuccess }, read: { query, result in
+                guard query[kSecAttrAccount as String] as? String == "work" else { return errSecItemNotFound }
+                result.pointee = Data("fixture".utf8) as CFTypeRef
+                return errSecSuccess
+            })
+        let store = WalletStore(keychainOperations: keys, defaults: defaults)
+        let provider = try XCTUnwrap(ProviderTemplate.popular.first { $0.id == "openai" })
+        var personal = ProviderAccount(providerID: "openai", name: "OpenAI", baseURL: provider.baseURL,
+                                       keychainKey: "personal", monitoringEnabled: false)
+        personal.space = .personal
+        var work = ProviderAccount(providerID: "openai", name: "OpenAI", baseURL: provider.baseURL,
+                                   keychainKey: "work", monitoringEnabled: false)
+        work.space = .work
+        store.accounts = [work, personal]
+        XCTAssertNil(store.catalogAPIKey(for: provider))
+        XCTAssertNil(store.catalogAPIKey(for: provider, accountID: personal.id))
+        XCTAssertEqual(store.catalogAPIKey(for: provider, accountID: work.id), "fixture")
+        let restored = WalletStore(keychainOperations: keys, defaults: defaults)
+        XCTAssertEqual(restored.accounts.map(\.space), [.work, .personal])
     }
 }
