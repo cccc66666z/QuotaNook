@@ -17,6 +17,9 @@ struct RootView: View {
                 AccountsView()
                     .tabItem { Label(AppLocalization.string(AppTab.accounts.titleKey), systemImage: AppTab.accounts.symbol) }
                     .tag(AppTab.accounts)
+                PlansView()
+                    .tabItem { Label(AppLocalization.string(AppTab.plans.titleKey), systemImage: AppTab.plans.symbol) }
+                    .tag(AppTab.plans)
                 SettingsView()
                     .tabItem { Label(AppLocalization.string(AppTab.settings.titleKey), systemImage: AppTab.settings.symbol) }
                     .tag(AppTab.settings)

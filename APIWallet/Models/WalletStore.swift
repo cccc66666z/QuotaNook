@@ -30,6 +30,14 @@ struct RefreshProgress {
 
 @MainActor
 final class WalletStore: ObservableObject {
+    @Published var plans: [Subscription] {
+        didSet {
+            if let data = try? JSONEncoder().encode(plans) {
+                defaults.set(data, forKey: "apiwallet.plans.v1")
+            }
+        }
+    }
+
     @Published var selectedTab: AppTab = .home
     @Published var accounts: [ProviderAccount] {
         didSet { persistAccounts() }
@@ -53,6 +61,9 @@ final class WalletStore: ObservableObject {
     ) {
         self.keychainOperations = keychainOperations
         self.defaults = defaults
+        plans = defaults.data(forKey: "apiwallet.plans.v1").flatMap {
+            try? JSONDecoder().decode([Subscription].self, from: $0)
+        } ?? []
         self.deepSeekRequestSession = deepSeekRequestSession
         if let data = defaults.data(forKey: storageKey),
            let saved = try? JSONDecoder().decode([ProviderAccount].self, from: data) {

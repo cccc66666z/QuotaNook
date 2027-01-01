@@ -3,6 +3,7 @@ import Foundation
 enum AppTab: String, CaseIterable, Identifiable {
     case home
     case accounts
+    case plans
     case settings
 
     var id: String { rawValue }
@@ -11,6 +12,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "Overview"
         case .accounts: return "Accounts"
+        case .plans: return "Plans"
         case .settings: return "Settings"
         }
     }
@@ -19,6 +21,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "square.grid.2x2.fill"
         case .accounts: return "key.horizontal.fill"
+        case .plans: return "calendar.badge.clock"
         case .settings: return "gearshape.fill"
         }
     }

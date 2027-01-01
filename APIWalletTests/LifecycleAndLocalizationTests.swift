@@ -95,7 +95,7 @@ final class AppLocalizationRegressionTests: XCTestCase {
     }
 
     func testTabsKeepStableIdentifiersAndLocalizeTitles() {
-        XCTAssertEqual(AppTab.allCases.map(\.rawValue), ["home", "accounts", "settings"])
+        XCTAssertEqual(AppTab.allCases.map(\.rawValue), ["home", "accounts", "plans", "settings"])
         XCTAssertEqual(AppLocalization.string(AppTab.home.titleKey, language: "zh-Hans"), "总览")
         XCTAssertEqual(AppLocalization.string(AppTab.accounts.titleKey, language: "en"), "Accounts")
     }
