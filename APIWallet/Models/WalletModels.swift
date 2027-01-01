@@ -28,6 +28,10 @@ enum AppTab: String, CaseIterable, Identifiable {
 }
 
 enum AppLocalization {
+    static func count(_ number: Int, singular: String, plural: String) -> String {
+        format(number == 1 ? singular : plural, String(number))
+    }
+
     static func string(_ key: String) -> String {
         NSLocalizedString(key, tableName: "Localizable", bundle: .main, value: key, comment: "")
     }

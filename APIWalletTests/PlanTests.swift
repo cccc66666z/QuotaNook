@@ -95,3 +95,20 @@ final class BudgetDashboardTests: XCTestCase {
         XCTAssertNil(budget.spent(for: account, now: date))
     }
 }
+
+final class DashboardLabelTests: XCTestCase {
+    func testCountsChooseSingularOnlyForOne() {
+        for count in [0, 1, 2] {
+            let title = AppLocalization.count(count, singular: "%@ account", plural: "%@ accounts")
+            let key = count == 1 ? "%@ account" : "%@ accounts"
+            XCTAssertEqual(title, AppLocalization.format(key, String(count)))
+        }
+    }
+
+    func testWarningShowsUsageWithoutRoundingUpToLimit() {
+        let budget = APIBudget(limit: 80, currency: "USD", useProvider: false, entered: 65, period: "2027-01")
+        let locale = Locale(identifier: "en_US")
+        XCTAssertEqual(budget.usageLabel(65, locale: locale), "81.2%")
+        XCTAssertEqual(budget.usageLabel(79.99, locale: locale), "99.9%")
+    }
+}

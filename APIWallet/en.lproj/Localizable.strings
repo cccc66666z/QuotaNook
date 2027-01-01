@@ -638,7 +638,6 @@
 "Key usage" = "Key usage";
 "Manual spend" = "Manual spend";
 "Budget reached" = "Budget reached";
-"80% of budget used" = "80% of budget used";
 "Current month unavailable" = "Current month unavailable";
 "Use provider readings (USD)" = "Use provider readings (USD)";
 "Monthly budget" = "Monthly budget";
@@ -653,3 +652,7 @@
 "Add an API account for balances or use Plans for memberships." = "Add an API account for balances or use Plans for memberships.";
 "%@ plans" = "%@ plans";
 "Renewal calendar" = "Renewal calendar";
+"%@ account" = "%@ account";
+"%@ live query" = "%@ live query";
+"%@ plan" = "%@ plan";
+"Budget used: %@" = "Budget used: %@";

@@ -24,7 +24,7 @@ struct PlansView: View {
                                 Label("Monthly equivalent", systemImage: "calendar")
                                     .font(.subheadline.bold())
                                 Spacer()
-                                Text(AppLocalization.format("%@ plans", String(store.plans.count)))
+                                Text(AppLocalization.count(store.plans.count, singular: "%@ plan", plural: "%@ plans"))
                                     .font(.caption.bold()).padding(.horizontal, 10).padding(.vertical, 6)
                                     .background(.thinMaterial, in: Capsule())
                             }

@@ -29,6 +29,10 @@ struct APIBudget: Codable, Equatable {
         return nil
     }
 
+    func usageLabel(_ amount: Decimal, locale: Locale = .current) -> String {
+        fraction(amount).formatted(.percent.precision(.fractionLength(0...1)).rounded(rule: .down).locale(locale))
+    }
+
     func fraction(_ amount: Decimal) -> Double {
         guard limit > 0 else { return 0 }
         return min(1, max(0, NSDecimalNumber(decimal: amount / limit).doubleValue))

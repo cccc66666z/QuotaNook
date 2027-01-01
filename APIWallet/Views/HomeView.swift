@@ -236,9 +236,9 @@ private struct SyncOverview: View {
             HStack {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Account Overview").font(.headline)
-                    Text(AppLocalization.format("%@ accounts", String(accounts.count)))
+                    Text(AppLocalization.count(accounts.count, singular: "%@ account", plural: "%@ accounts"))
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    Text(AppLocalization.format("%@ live queries", String(live)))
+                    Text(AppLocalization.count(live, singular: "%@ live query", plural: "%@ live queries"))
                         .font(.subheadline)
                 }
                 Spacer()

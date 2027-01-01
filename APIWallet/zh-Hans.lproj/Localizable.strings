@@ -638,7 +638,6 @@
 "Key usage" = "密钥用量";
 "Manual spend" = "手动记录支出";
 "Budget reached" = "已达到预算";
-"80% of budget used" = "已用至少 80% 的预算";
 "Current month unavailable" = "本月暂无读数";
 "Use provider readings (USD)" = "使用服务商读数（美元）";
 "Monthly budget" = "月预算";
@@ -653,3 +652,7 @@
 "Add an API account for balances or use Plans for memberships." = "添加 API 账户查看余额，或前往“套餐”管理会员订阅。";
 "%@ plans" = "%@ 个套餐";
 "Renewal calendar" = "续费日程";
+"%@ account" = "%@ 个账户";
+"%@ live query" = "%@ 个账户已开启实时查询";
+"%@ plan" = "%@ 个套餐";
+"Budget used: %@" = "已用预算 %@";

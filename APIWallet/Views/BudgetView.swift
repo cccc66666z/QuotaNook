@@ -49,7 +49,8 @@ struct BudgetMeter: View {
                     if used >= budget.limit {
                         Text("Budget reached").foregroundStyle(WalletColors.warning)
                     } else if ratio >= 0.8 {
-                        Text("80% of budget used").foregroundStyle(WalletColors.warning)
+                        Text(AppLocalization.format("Budget used: %@", budget.usageLabel(used)))
+                            .foregroundStyle(WalletColors.warning)
                     }
                 } else {
                     Text(budget.limit, format: .currency(code: budget.currency).presentation(.isoCode))
