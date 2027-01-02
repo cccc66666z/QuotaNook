@@ -3,12 +3,16 @@ import SwiftUI
 struct PlansView: View {
     @EnvironmentObject private var store: WalletStore
     @AppStorage("quota.planOrder") private var order = PlanOrder.saved.rawValue
+    @State private var connecting = false
     @State private var editor: Subscription?
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if store.codexFailed {
+                        Text("Sync failed. Check the companion and sign-in status.").foregroundStyle(WalletColors.warning)
+                    }
                     if store.plans.isEmpty {
                         ContentUnavailableView {
                             Label("Track a subscription", systemImage: "gauge.with.dots.needle.50percent")
@@ -60,12 +64,17 @@ struct PlansView: View {
                 }
                 if !store.plans.isEmpty { addButton }
             }
+            .sheet(isPresented: $connecting) { CodexView() }
+            .refreshable { await store.refreshCodex() }
             .planEditor($editor)
         }
     }
 
     private var addButton: some View {
-        Button { editor = Subscription(billingEnabled: false) } label: {
+        Menu {
+            Button(AppLocalization.string(store.codexConnected ? "Manage Codex" : "Connect ChatGPT")) { connecting = true }
+            Button("Manual quota") { editor = Subscription(billingEnabled: false) }
+        } label: {
             Label("Add plan", systemImage: "plus")
         }
     }
@@ -99,16 +108,16 @@ private struct PlanQuotaCard: View {
                             .frame(width: 44, height: 44)
                     }.accessibilityLabel(Text(AppLocalization.string(plan.pinned == true ? "Unpin" : "Pin")))
                     Button(action: edit) {
-                        Image(systemName: "pencil").font(.headline)
+                        Image(systemName: plan.codexID == nil ? "pencil" : "arrow.triangle.2.circlepath").font(.headline)
                             .frame(width: 44, height: 44)
                             .background(WalletColors.panelLight, in: Circle())
-                    }.accessibilityLabel("Edit")
+                    }.accessibilityLabel(Text(plan.codexID == nil ? AppLocalization.string("Edit") : "Codex"))
                 }
                 if plan.readings.isEmpty {
                     Text("No quota recorded").font(.subheadline).foregroundStyle(WalletColors.muted)
                 }
                 ForEach(plan.readings) { item in
-                    QuotaRow(title: item.title, window: item.window, reading: item.reading, now: now)
+                    QuotaRow(automatic: plan.codexID != nil, title: item.title, window: item.window, reading: item.reading, now: now)
                 }
                 if plan.tracksBilling {
                     Divider()
@@ -137,6 +146,7 @@ private struct PlanQuotaCard: View {
 }
 
 private struct QuotaRow: View {
+    let automatic: Bool
     let title: String
     let window: QuotaWindow
     let reading: QuotaReading
@@ -173,7 +183,7 @@ private struct QuotaRow: View {
                         .font(.caption).foregroundStyle(WalletColors.muted)
                 }
                 if let date = reading.updatedAt {
-                    Text(AppLocalization.format("Manual · %@", date.formatted(.dateTime.month().day().hour().minute())))
+                    Text(AppLocalization.format(automatic ? "Synced · %@" : "Manual · %@", date.formatted(.dateTime.month().day().hour().minute())))
                         .font(.caption).foregroundStyle(WalletColors.muted)
                 } else {
                     Text("Manual").font(.caption).foregroundStyle(WalletColors.muted)
@@ -210,7 +220,11 @@ struct HomePlanRow: View {
                 }
                 Spacer(minLength: 0)
                 if plan.pinned == true { Image(systemName: "pin.fill").foregroundStyle(WalletColors.accent) }
-                Image(systemName: "pencil").foregroundStyle(WalletColors.muted)
+                Image(systemName: plan.codexID == nil ? "pencil" : "arrow.triangle.2.circlepath").foregroundStyle(WalletColors.muted)
+            }
+            if let updated = plan.codexUpdated {
+                Text(AppLocalization.format("Synced · %@", updated.formatted(.dateTime.month().day().hour().minute())))
+                    .font(.caption).foregroundStyle(now.timeIntervalSince(updated) > 900 ? WalletColors.warning : WalletColors.muted)
             }
             if plan.readings.isEmpty {
                 if plan.tracksBilling {

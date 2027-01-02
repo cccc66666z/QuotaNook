@@ -28,6 +28,7 @@ struct RootView: View {
             .tint(WalletColors.accent)
         }
         .preferredColorScheme(themeMode == WalletThemeMode.system.rawValue ? nil : (themeMode == "daylight" ? .light : .dark))
+        .task { await store.refreshCodex() }
         .task {
             _ = await store.refreshBalances()
             if refreshPolicy.finishInitialRefresh() {
@@ -35,6 +36,7 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase, initial: true) { _, newPhase in
+            if newPhase == .active { Task { await store.refreshCodex() } }
             guard refreshPolicy.shouldRefresh(on: newPhase) else { return }
             Task { await store.refreshBalances() }
         }

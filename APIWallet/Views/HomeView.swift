@@ -88,7 +88,10 @@ struct HomeView: View {
             }
             .background(WalletColors.background.ignoresSafeArea())
             .scrollDismissesKeyboard(.immediately)
-            .refreshable { if store.monitoredAccountCount > 0 { await refresh(.all) } }
+            .refreshable {
+                if store.monitoredAccountCount > 0 { await refresh(.all) }
+                await store.refreshCodex()
+            }
             .navigationDestination(for: UUID.self) { AccountDetailView(accountID: $0) }
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -110,7 +113,7 @@ struct HomeView: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityHint("Edit")
+                            .accessibilityHint(Text(plan.codexID == nil ? AppLocalization.string("Edit") : "Codex"))
                         }
                     }
                 }

@@ -297,7 +297,8 @@ private struct QuotaField: View {
 extension View {
     func planEditor(_ selection: Binding<Subscription?>) -> some View {
         sheet(item: selection) { plan in
-            PlanEditorSheet(plan: plan)
+            if plan.codexID != nil { CodexView() }
+            else { PlanEditorSheet(plan: plan) }
         }
     }
 }

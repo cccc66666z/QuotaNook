@@ -38,6 +38,9 @@ final class WalletStore: ObservableObject {
         }
     }
 
+    @Published var codexBusy = false
+    @Published var codexFailed = false
+    @Published var codexConnected = false
     @Published var selectedTab: AppTab = .home
     @Published var accounts: [ProviderAccount] {
         didSet { persistAccounts() }

@@ -40,3 +40,4 @@ BuildArtifacts/
 !.env.example
 *.pfx
 *.keychain-db
+__pycache__/
