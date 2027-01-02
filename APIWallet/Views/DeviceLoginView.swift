@@ -108,7 +108,8 @@ struct CodexView: View {
     }
 
     private func login() async {
-        defer { challenge = nil; running = false }
+        store.authorizingDevice = true
+        defer { store.authorizingDevice = false; challenge = nil; running = false }
         message = nil
         issue = nil
         let client = CodexDevice()
@@ -117,7 +118,7 @@ struct CodexView: View {
             challenge = code
             let credentials = try await client.authorize(code, space: space)
             challenge = nil
-            while store.deviceBusy { try await Task.sleep(for: .milliseconds(200)) }
+            try Task.checkCancellation()
             try await store.addDevice(credentials)
         } catch let failure as LoginIssue {
             if !Task.isCancelled { issue = failure }
