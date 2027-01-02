@@ -42,7 +42,7 @@ struct PlansView: View {
                             }
                         }
                     }
-                }.padding(18)
+                }.padding(18).padding(.bottom, 36)
             }
             .background(WalletColors.background.ignoresSafeArea())
             .navigationTitle("Plans")
@@ -216,7 +216,8 @@ struct HomePlanRow: View {
                 Text(AppLocalization.string(window.rawValue)).font(.caption.bold())
                 Spacer(minLength: 0)
                 if let percent {
-                    Text(AppLocalization.format("Remaining: %@%%", String(percent)))
+                    Text(AppLocalization.format("%@%% left", String(percent)))
+                        .lineLimit(1).minimumScaleFactor(0.84)
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                         .foregroundStyle(tint).monospacedDigit()
                 }

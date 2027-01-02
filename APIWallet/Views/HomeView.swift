@@ -83,7 +83,7 @@ struct HomeView: View {
                         }
                     }
                 }
-                .padding(18)
+                .padding(18).padding(.bottom, 36)
             }
             .background(WalletColors.background.ignoresSafeArea())
             .scrollDismissesKeyboard(.immediately)

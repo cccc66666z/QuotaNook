@@ -197,7 +197,10 @@ private struct QuotaField: View {
                 if entry.reading == nil {
                     Text("Enter 0–100").foregroundStyle(WalletColors.warning)
                 } else if entry.reset != nil {
-                    HStack {
+                    HStack(spacing: 4) {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .foregroundStyle(WalletColors.muted)
+                            .accessibilityHidden(true)
                         DatePicker("Quota reset", selection: Binding(get: { entry.reset ?? Date() }, set: { entry.reset = $0 }))
                             .labelsHidden()
                         Spacer(minLength: 0)
