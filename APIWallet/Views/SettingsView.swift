@@ -45,6 +45,7 @@ struct SettingsView: View {
                         }
                     }.listRowInsets(EdgeInsets())
                 }.listRowBackground(Color.clear)
+                CurrencySettings()
                 Section {
                     Picker("Default Provider", selection: $defaultProviderID) {
                         ForEach(ProviderTemplate.popular) { provider in

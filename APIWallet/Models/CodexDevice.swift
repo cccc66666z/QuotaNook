@@ -96,7 +96,7 @@ struct CodexDevice {
     private func post(_ path: String, _ fields: [String: String], form: Bool = false) async throws -> (Int, Data) {
         var request = URLRequest(url: Self.auth.appendingPathComponent(path), timeoutInterval: 25)
         request.httpMethod = "POST"
-        request.setValue("QuotaNook/1.5.1 (iOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("QuotaNook/2.0.0 (iOS)", forHTTPHeaderField: "User-Agent")
         if form {
             let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
             let body = fields.map { key, value in
@@ -186,11 +186,11 @@ struct CodexDevice {
         guard (200..<300).contains(status) else { throw CodexError.unavailable }
     }
 
-    func read(_ credentials: Credentials, rotated: ((Credentials) throws -> Void)? = nil) async throws -> CodexSnapshot {
+    @MainActor func read(_ credentials: Credentials, rotated: ((Credentials) throws -> Void)? = nil) async throws -> CodexSnapshot {
         var request = URLRequest(url: Self.usage, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
         request.setValue("Bearer " + credentials.access, forHTTPHeaderField: "Authorization")
         request.setValue(credentials.account, forHTTPHeaderField: "ChatGPT-Account-Id")
-        request.setValue("QuotaNook/1.5.1 (iOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("QuotaNook/2.0.0 (iOS)", forHTTPHeaderField: "User-Agent")
         request.setValue("quotanook", forHTTPHeaderField: "originator")
         let (status, data) = try await send(request)
         if status == 401, let rotated {
@@ -248,31 +248,54 @@ struct CodexDevice {
     }
 }
 
+extension CodexDevice {
+    @MainActor
+    func readProfiles(_ profiles: [Credentials], persist: @escaping @MainActor ([Credentials]) throws -> Void)
+        async -> [UUID: CodexSnapshot] {
+        var current = profiles
+        return await withTaskGroup(of: (UUID, CodexSnapshot?).self) { group in
+            for (index, profile) in profiles.enumerated() {
+                group.addTask { @MainActor in
+                    let snapshot = try? await read(profile) { next in
+                        // Rotations may finish in any order. Merge on the main actor before persisting.
+                        current[index] = next
+                        try persist(current)
+                    }
+                    return (profile.id, snapshot)
+                }
+            }
+            var output: [UUID: CodexSnapshot] = [:]
+            for await (id, result) in group { output[id] = result }
+            return output
+        }
+    }
+}
+
 extension WalletStore {
     func refreshDevice() async {
-        guard !deviceBusy else { return }
+        guard !deviceBusy, !authorizingDevice else { return }
         deviceBusy = true
         defer { deviceBusy = false }
         do {
-            var profiles = try CodexDevice.Credentials.all()
-            let client = CodexDevice()
+            let profiles = try CodexDevice.Credentials.all()
+            let results = await CodexDevice().readProfiles(profiles, persist: CodexDevice.Credentials.save)
             var failed = false
-            for index in profiles.indices {
-                let credentials = profiles[index]
+            var merged = plans
+            var indices: [UUID: Int] = [:]
+            for (index, plan) in merged.enumerated() where plan.onDevice == true {
+                if let id = plan.codexID { indices[id] = index }
+            }
+            for profile in profiles {
+                guard let snapshot = results[profile.id] else { failed = true; continue }
                 do {
-                    let snapshot = try await client.read(credentials) { next in
-                        profiles[index] = next
-                        try CodexDevice.Credentials.save(profiles)
-                    }
-                    let old = plans.first { $0.onDevice == true && $0.codexID == credentials.id }
-                    var item = try snapshot.subscription(id: credentials.id, previous: old, now: Date())
+                    let index = indices[profile.id]
+                    var item = try snapshot.subscription(id: profile.id, previous: index.map { merged[$0] }, now: Date())
                     item.onDevice = true
-                    updateDevicePlan(item)
+                    if let index { merged[index] = item } else { merged.append(item) }
                 } catch { failed = true }
             }
-            deviceFailed = failed || plans.contains { plan in
-                plan.onDevice == true && !profiles.contains { $0.id == plan.codexID }
-            }
+            if merged != plans { plans = merged }
+            deviceFailed = failed || indices.keys.contains { results[$0] == nil }
         } catch { deviceFailed = true }
     }
 

@@ -32,6 +32,10 @@ struct ProviderBadge: View {
         case let value where value.contains("fireworks"): return "flame.fill"
         case let value where value.contains("groq"): return "bolt.fill"
         case let value where value.contains("mistral"): return "wind"
+        case let value where value.contains("cursor"): return "cursorarrow.rays"
+        case let value where value.contains("copilot"): return "chevron.left.forwardslash.chevron.right"
+        case let value where value.contains("perplexity"): return "globe"
+        case let value where value.contains("grok"): return "bolt.circle"
         default: return "key.horizontal.fill"
         }
     }

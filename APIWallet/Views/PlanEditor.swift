@@ -127,8 +127,27 @@ struct PlanEditor: View {
                         Text("Remaining").tag(false)
                         Text("Used").tag(true)
                     }.pickerStyle(.segmented)
-                    QuotaField(window: .fiveHour, entry: $short)
-                    QuotaField(window: .weekly, entry: $weekly)
+                    if let family = PlanFamily.match(plan.name), family.id == "Claude" || family.id == "Google" {
+                        ImportUsageButton(claude: family.id == "Claude", apply: importUsage)
+                    }
+                    if let family = PlanFamily.match(plan.name), !family.limits.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                ForEach(family.limits, id: \.self) { name in
+                                    Button { addLimit(name) } label: {
+                                        Label(name, systemImage: "plus").font(.caption.bold())
+                                            .padding(10).background(WalletColors.panelLight, in: Capsule())
+                                    }.buttonStyle(.borderless).disabled(extra.contains { $0.name == name })
+                                }
+                            }
+                        }
+                    }
+                    if let family = PlanFamily.match(plan.name), !["Claude", "ChatGPT"].contains(family.id),
+                       short.text.isEmpty, weekly.text.isEmpty {
+                        DisclosureGroup("Time windows") { periods }
+                    } else {
+                        periods
+                    }
                     if showOther {
                         QuotaField(window: .other, entry: $other)
                     }
@@ -145,11 +164,7 @@ struct PlanEditor: View {
                             QuotaField(window: .other, entry: $item.quota)
                         }
                     }
-                    Button {
-                        var draft = NamedDraft()
-                        draft.quota.showUsed(short.enteringUsed)
-                        extra.append(draft)
-                    } label: { Label("Add model limit", systemImage: "plus.circle") }
+                    Button { addLimit("") } label: { Label("Add model limit", systemImage: "plus.circle") }
                 }
                 Section {
                     Toggle("Track billing", isOn: Binding(get: { plan.tracksBilling }, set: { plan.billingEnabled = $0 }))
@@ -195,6 +210,33 @@ struct PlanEditor: View {
         }
     }
 
+    @ViewBuilder private var periods: some View {
+        QuotaField(window: .fiveHour, entry: $short)
+        QuotaField(window: .weekly, entry: $weekly)
+    }
+
+    private func addLimit(_ name: String) {
+        var draft = NamedDraft(name: name)
+        draft.quota.showUsed(short.enteringUsed)
+        extra.append(draft)
+    }
+
+    private func importUsage(_ values: UsageImport) {
+        let used = short.enteringUsed
+        func draft(_ reading: QuotaReading) -> QuotaDraft {
+            var entry = QuotaDraft(reading)
+            entry.showUsed(used)
+            return entry
+        }
+        if let value = values.short { short = draft(value) }
+        if let value = values.weekly { weekly = draft(value) }
+        for model in values.models {
+            if let i = extra.firstIndex(where: { $0.name == model.name }) {
+                extra[i].quota = draft(model.reading)
+            } else { extra.append(NamedDraft(name: model.name, quota: draft(model.reading))) }
+        }
+    }
+
     private func commit() {
         guard valid else { return }
         if plan.tracksBilling, let amount { plan.price = amount }
@@ -225,7 +267,7 @@ private struct QuotaField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(AppLocalization.string(window.rawValue)).font(.headline)
+                Text(AppLocalization.string(window == .other ? (entry.enteringUsed ? "Used" : "Remaining") : window.rawValue)).font(.headline)
                 Spacer()
                 if let reading = entry.reading {
                     ProgressView(value: Double(entry.enteringUsed ? 100 - reading.percent : reading.percent), total: 100)

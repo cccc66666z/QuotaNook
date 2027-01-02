@@ -17,7 +17,7 @@ private struct BalanceOutlook: View {
             VStack(alignment: .leading, spacing: 14) {
                 Label("Balance outlook", systemImage: "chart.line.downtrend.xyaxis")
                     .font(.headline).foregroundStyle(WalletColors.accent)
-                ForEach(account.balanceInfos) { balance in
+                if let balance = account.primaryBalance {
                     let forecast = account.forecast(for: balance)
                     let warning = forecast.warns(within: warningDays)
                     Divider()

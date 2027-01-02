@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PlansView: View {
+    @Environment(\.fx) private var fx
     @EnvironmentObject private var store: WalletStore
     @AppStorage("quota.planOrder") private var order = PlanOrder.saved.rawValue
     @State private var connecting = false
@@ -48,7 +49,7 @@ struct PlansView: View {
                         }
                     } else {
                         TimelineView(.everyMinute) { context in
-                            VStack(spacing: 14) {
+                            LazyVStack(spacing: 14) {
                                 ForEach(Subscription.ordered(filtered, by: PlanOrder(rawValue: order) ?? .saved, now: context.date)) { plan in
                                     PlanQuotaCard(plan: plan, now: context.date) { editor = plan }
                                 }
@@ -59,11 +60,11 @@ struct PlansView: View {
                                 DisclosureGroup("Monthly equivalent") {
                                     ForEach(AccountSpace.allCases, id: \.self) { group in
                                         let totals = Subscription.monthlyTotals(filtered.filter { $0.group == group })
-                                        ForEach(totals.keys.sorted(), id: \.self) { code in
+                                        ForEach(fx.totals(totals), id: \.self) { amount in
                                             HStack {
                                                 Text(AppLocalization.string(group.rawValue))
                                                 Spacer()
-                                                Text(totals[code, default: 0], format: .currency(code: code).presentation(.isoCode))
+                                                Text(amount)
                                                     .monospacedDigit()
                                             }.padding(.top, 8)
                                         }
@@ -117,7 +118,7 @@ struct PlansView: View {
     private var addButton: some View {
         Menu {
             Button(AppLocalization.string((store.codexConnected || store.plans.contains { $0.onDevice == true }) ? "Manage Codex" : "Connect ChatGPT")) { connecting = true }
-            Button("Manual quota") { editor = Subscription(billingEnabled: false) }
+            MembershipMenu { editor = Subscription(name: $0, billingEnabled: false) }
         } label: {
             if store.plans.isEmpty { Label("Add plan", systemImage: "plus") }
             else { AddGlyph().accessibilityLabel("Add plan") }
@@ -126,6 +127,7 @@ struct PlansView: View {
 }
 
 private struct PlanQuotaCard: View {
+    @Environment(\.fx) private var fx
     let plan: Subscription
     let now: Date
     @EnvironmentObject private var store: WalletStore
@@ -134,7 +136,7 @@ private struct PlanQuotaCard: View {
 
     var body: some View {
         WalletCard {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 7) {
                     ProviderBadge(name: plan.name, size: 40)
                     VStack(alignment: .leading, spacing: 3) {
@@ -154,7 +156,7 @@ private struct PlanQuotaCard: View {
                             .frame(width: 44, height: 44)
                     }.accessibilityLabel(Text(AppLocalization.string(plan.pinned == true ? "Unpin" : "Pin")))
                     Button(action: edit) {
-                        Image(systemName: plan.codexID == nil ? "pencil" : "arrow.triangle.2.circlepath").font(.headline)
+                        Image(systemName: plan.codexID == nil ? "pencil" : "person.crop.circle").font(.headline)
                             .frame(width: 44, height: 44)
                             .background(WalletColors.panelLight, in: Circle())
                     }.accessibilityLabel(Text(plan.codexID == nil ? AppLocalization.string("Edit") : "Codex"))
@@ -189,7 +191,7 @@ private struct PlanQuotaCard: View {
 
     private var cost: some View {
         HStack(spacing: 4) {
-            Text(plan.price, format: .currency(code: plan.currency).presentation(.isoCode))
+            Text(fx.money(plan.price, plan.currency))
             Text(AppLocalization.string(plan.annual ? "Annual" : "Monthly"))
         }
     }
@@ -224,7 +226,7 @@ private struct QuotaRow: View {
                         .font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit()
                     if percent != nil { Text("Remaining").font(.caption2) }
                 }.lineLimit(1).minimumScaleFactor(0.55).padding(7)
-            }.frame(width: 84, height: 84).foregroundStyle(tint).padding(.vertical, 5)
+            }.frame(width: 74, height: 74).foregroundStyle(tint).padding(.vertical, 5)
             if percent == nil {
                 Text("Update reading").foregroundStyle(WalletColors.warning)
             } else if let countdown = reading.countdown(at: now) {
@@ -244,7 +246,7 @@ private struct QuotaRow: View {
                         .accessibilityLabel(date.formatted()).foregroundStyle(WalletColors.muted)
                 } else { Text("Manual").foregroundStyle(WalletColors.muted) }
             }
-        }.font(.caption).multilineTextAlignment(.center).padding(.vertical, 15).padding(.horizontal, 4)
+        }.font(.caption).multilineTextAlignment(.center).padding(.vertical, 12).padding(.horizontal, 4)
         .frame(maxWidth: .infinity)
         .background(tint.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
@@ -278,7 +280,7 @@ struct HomePlanRow: View {
                 }
                 Spacer(minLength: 0)
                 if plan.pinned == true { Image(systemName: "pin.fill").foregroundStyle(WalletColors.accent) }
-                Image(systemName: plan.codexID == nil ? "pencil" : "arrow.triangle.2.circlepath").foregroundStyle(WalletColors.muted)
+                Image(systemName: plan.codexID == nil ? "pencil" : "person.crop.circle").foregroundStyle(WalletColors.muted)
             }
             if let updated = plan.codexUpdated {
                 Text(AppLocalization.format("Synced · %@", updated.formatted(.dateTime.month().day().hour().minute())))

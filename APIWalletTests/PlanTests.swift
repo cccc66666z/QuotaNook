@@ -187,9 +187,9 @@ final class QuotaWindowTests: XCTestCase {
         reading.reset = now.addingTimeInterval(1)
         XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@m", "1"))
         reading.reset = now.addingTimeInterval(18000)
-        XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@h %@m", "5", "0"))
+        XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@ hr", "5"))
         reading.reset = now.addingTimeInterval(604800)
-        XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@d %@h", "7", "0"))
+        XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@ d", "7"))
         XCTAssertNil(reading.countdown(at: now.addingTimeInterval(604800)))
     }
 }

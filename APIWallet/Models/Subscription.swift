@@ -1,7 +1,7 @@
 import Foundation
 
 struct Subscription: Identifiable, Codable, Equatable {
-    static let presets = ["ChatGPT Plus", "ChatGPT Pro", "ChatGPT Business", "ChatGPT Enterprise", "Claude Pro", "Claude Max", "Google AI Pro", "Google AI Ultra"]
+    static let presets = PlanFamily.catalog.flatMap(\.tiers)
     static let currencies = ["USD", "CNY", "EUR", "GBP", "JPY", "HKD", "TWD", "CAD", "AUD", "INR", "KRW", "SGD"]
     var id = UUID()
     var name = "ChatGPT Plus"
@@ -47,24 +47,33 @@ struct Subscription: Identifiable, Codable, Equatable {
     }
 
     static func ordered(_ plans: [Self], by sort: PlanOrder, now: Date) -> [Self] {
-        plans.sorted { first, second in
-            if (first.pinned == true) != (second.pinned == true) { return first.pinned == true }
-            switch sort {
-            case .saved: return false
-            case .remaining:
-                return first.lowest(at: now) < second.lowest(at: now)
-            case .reset:
-                return first.nextReset(at: now) < second.nextReset(at: now)
-            }
+        if sort == .saved {
+            guard plans.contains(where: { $0.pinned == true }) else { return plans }
+            return plans.filter { $0.pinned == true } + plans.filter { $0.pinned != true }
         }
-    }
 
-    private func lowest(at now: Date) -> Int {
-        readings.compactMap { $0.reading.remaining(at: now) }.min() ?? 101
-    }
-
-    private func nextReset(at now: Date) -> Date {
-        readings.compactMap { $0.reading.reset }.filter { $0 > now }.min() ?? .distantFuture
+        // Rank once per plan, without building display rows inside the comparator.
+        let ranks = plans.map { plan -> Double in
+            var rank = Double.infinity
+            func include(_ percent: Int?, _ reset: Date?) {
+                guard let percent, reset.map({ $0 > now }) ?? true else { return }
+                if sort == .reset {
+                    if let reset { rank = min(rank, reset.timeIntervalSinceReferenceDate) }
+                } else if (0...100).contains(percent) {
+                    rank = min(rank, Double(percent))
+                }
+            }
+            include(plan.fiveHour?.percent, plan.fiveHour?.reset)
+            include(plan.weekly?.percent, plan.weekly?.reset)
+            include(plan.remainingPercent, plan.reset)
+            for entry in plan.additional ?? [] { include(entry.reading.percent, entry.reading.reset) }
+            return rank
+        }
+        return plans.indices.sorted { a, b in
+            let first = plans[a].pinned == true
+            if first != (plans[b].pinned == true) { return first }
+            return ranks[a] < ranks[b]
+        }.map { plans[$0] }
     }
 
     var monthlyPrice: Decimal { annual ? price / 12 : price }
@@ -133,9 +142,11 @@ struct QuotaReading: Codable, Equatable {
     func countdown(at date: Date) -> String? {
         guard let reset, reset > date else { return nil }
         let minutes = Int(ceil(reset.timeIntervalSince(date) / 60))
+        if minutes.isMultiple(of: 1440) { return AppLocalization.format("%@ d", String(minutes / 1440)) }
         if minutes >= 1440 {
             return AppLocalization.format("%@d %@h", String(minutes / 1440), String(minutes / 60 % 24))
         }
+        if minutes.isMultiple(of: 60) { return AppLocalization.format("%@ hr", String(minutes / 60)) }
         if minutes >= 60 {
             return AppLocalization.format("%@h %@m", String(minutes / 60), String(minutes % 60))
         }
