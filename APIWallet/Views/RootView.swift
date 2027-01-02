@@ -24,10 +24,9 @@ struct RootView: View {
                     .tabItem { Label(AppLocalization.string(AppTab.settings.titleKey), systemImage: AppTab.settings.symbol) }
                     .tag(AppTab.settings)
             }
-            .id(themeMode)
             .tint(WalletColors.accent)
         }
-        .preferredColorScheme(WalletThemeMode.resolve(themeMode, dark: false) == .night ? .dark : .light)
+        .preferredColorScheme(WalletThemeMode(rawValue: themeMode).map { $0 == .night ? ColorScheme.dark : .light })
         .onAppear {
             if WalletThemeMode(rawValue: themeMode) == nil {
                 themeMode = WalletThemeMode.resolve(themeMode, dark: UIScreen.main.traitCollection.userInterfaceStyle == .dark).rawValue

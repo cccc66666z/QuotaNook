@@ -25,7 +25,7 @@ struct CodexView: View {
                             }
                         }
                         Button("Sync now") { Task { await store.refreshDevice() } }
-                    }.disabled(running || store.deviceBusy)
+                    }.listRowBackground(WalletColors.panel).disabled(running || store.deviceBusy)
                 }
                 if let challenge {
                     Section("Device login") {
@@ -52,11 +52,11 @@ struct CodexView: View {
                             Text("Uses the Codex device login. This grants a full Codex session stored in Keychain. Only plan and usage are queried.")
                             Text("Codex usage only. ChatGPT message limits are separate.")
                         }
-                    }.disabled(running || store.deviceBusy)
+                    }.listRowBackground(WalletColors.panel).disabled(running || store.deviceBusy)
                     if running || store.deviceBusy { ProgressView() }
                     Section {
                         Button("Optional computer companion") { companion = true }
-                    }.disabled(running)
+                    }.listRowBackground(WalletColors.panel).disabled(running)
                 }
                 if let message {
                     Text(AppLocalization.string(message)).foregroundStyle(WalletColors.warning)

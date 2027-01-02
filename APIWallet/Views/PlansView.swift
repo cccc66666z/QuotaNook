@@ -25,10 +25,10 @@ struct PlansView: View {
                         if !store.plans.isEmpty { addButton }
                     }
                     if spaces.count > 1 {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                chip(nil)
-                                ForEach(spaces, id: \.self) { space in chip(space) }
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) { filters }.fixedSize(horizontal: true, vertical: false)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 6)], spacing: 6) {
+                                filters
                             }
                         }
                     }
@@ -85,13 +85,18 @@ struct PlansView: View {
         }
     }
 
+    @ViewBuilder private var filters: some View {
+        chip(nil)
+        ForEach(spaces, id: \.self) { space in chip(space) }
+    }
+
     private func chip(_ value: AccountSpace?) -> some View {
         let active = value == scope
         return Button { scope = value } label: {
             Text(AppLocalization.string(value?.rawValue ?? "All plans"))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(active ? WalletColors.background : WalletColors.muted)
-                .padding(.horizontal, 17).frame(minHeight: 40)
+                .padding(.horizontal, 11).frame(minHeight: 44)
                 .background(active ? WalletColors.primaryText : WalletColors.panel, in: Capsule())
         }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
     }
@@ -130,7 +135,7 @@ private struct PlanQuotaCard: View {
     var body: some View {
         WalletCard {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
+                HStack(spacing: 7) {
                     ProviderBadge(name: plan.name, size: 40)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(plan.name).font(.headline)
@@ -232,7 +237,10 @@ private struct QuotaRow: View {
             }
             if !automatic {
                 if let date = reading.updatedAt {
-                    Text(AppLocalization.format("Manual · %@", date.formatted(.dateTime.hour().minute())))
+                    let stamp = Calendar.current.isDate(date, inSameDayAs: now)
+                        ? date.formatted(.dateTime.hour().minute())
+                        : date.formatted(.dateTime.month().day().hour().minute())
+                    Text(AppLocalization.format("Manual · %@", stamp))
                         .accessibilityLabel(date.formatted()).foregroundStyle(WalletColors.muted)
                 } else { Text("Manual").foregroundStyle(WalletColors.muted) }
             }

@@ -437,7 +437,8 @@ private struct FeaturedQuota: View {
         VStack(alignment: .leading, spacing: 21) {
             HStack(spacing: 12) {
                 ProviderBadge(name: plan.name, size: 38)
-                    .padding(3).background(Color.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 15))
+                    .environment(\.colorScheme, .light)
+                    .padding(3).background(Color.white.opacity(0.96), in: RoundedRectangle(cornerRadius: 15))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(plan.name).font(.headline)
                     HStack(spacing: 6) {
@@ -448,7 +449,7 @@ private struct FeaturedQuota: View {
                         if let date = plan.codexUpdated {
                             Text(AppLocalization.format("Synced · %@", date.formatted(.dateTime.month().day().hour().minute())))
                                 .foregroundStyle(now.timeIntervalSince(date) > 900 ? Color(ink: 0xFFCB92) : .white)
-                        } else { Text("Manual") }
+                        } else if plan.group == .other { Text("Manual") }
                     }.font(.caption.weight(.medium)).opacity(0.9)
                 }
                 Spacer(minLength: 0)
@@ -482,11 +483,13 @@ private struct FeaturedQuota: View {
             : Color(ink: item.window == .weekly ? 0x90DEFF : 0x6CF5CE)
         return VStack(alignment: .leading, spacing: 7) {
             Text(item.title).font(.subheadline.weight(.semibold))
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            let amount = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 4))
+            amount {
                 Text(percent.map { String($0) + "%" } ?? "—")
                     .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.68)
-                if percent != nil { Text("Remaining").font(.caption2.bold()).opacity(0.9) }
+                if percent != nil { Text("Remaining").font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.75).opacity(0.9) }
             }
             GeometryReader { proxy in
                 Capsule().fill(.white.opacity(0.24)).overlay(alignment: .leading) {

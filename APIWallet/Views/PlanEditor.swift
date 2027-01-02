@@ -280,7 +280,6 @@ private struct QuotaField: View {
                         ForEach(0..<60, id: \.self) { Text(AppLocalization.format("%@ min", String($0))) }
                     }
                 }.pickerStyle(.wheel)
-            .scrollContentBackground(.hidden).background(WalletColors.background)
                 .navigationTitle("Resets in").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { duration = false } }
