@@ -106,7 +106,6 @@ private struct WalletGlassSurfaceStyle: ViewModifier {
     var tintOpacity: Double = 0.58
 
     func body(content: Content) -> some View {
-    func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
             .background(shape.fill(WalletColors.panel)
