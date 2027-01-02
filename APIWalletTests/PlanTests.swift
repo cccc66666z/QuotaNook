@@ -275,3 +275,16 @@ extension PlanTests {
         XCTAssertEqual(Subscription.ordered([personal, work], by: .remaining, now: now).first, work)
     }
 }
+
+extension PlanTests {
+    func testThemeMigrationPreservesPreviousAppearance() {
+        XCTAssertEqual(WalletThemeMode.allCases.count, 2)
+        for value in ["forest", "midnight", "night"] {
+            XCTAssertEqual(WalletThemeMode.resolve(value, dark: false), .night)
+        }
+        XCTAssertEqual(WalletThemeMode.resolve("system", dark: true), .night)
+        XCTAssertEqual(WalletThemeMode.resolve("system", dark: false), .porcelain)
+        XCTAssertEqual(WalletThemeMode.resolve("daylight", dark: true), .porcelain)
+        XCTAssertEqual(WalletThemeMode.resolve("porcelain", dark: true), .porcelain)
+    }
+}

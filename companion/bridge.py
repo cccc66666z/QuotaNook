@@ -63,7 +63,7 @@ class RPC:
                 return event["result"]
 
     def initialize(self):
-        self.call("initialize", {"clientInfo": {"name": "quotanook", "version": "1.1.0"}})
+        self.call("initialize", {"clientInfo": {"name": "quotanook", "version": "1.5.0"}})
         self.send({"method": "initialized"})
 
     def close(self):

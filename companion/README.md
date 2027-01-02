@@ -1,4 +1,4 @@
-# QuotaNook 1.1 · Codex companion
+# QuotaNook 1.5 · Codex companion
 
 ## 中文
 

@@ -1,4 +1,4 @@
-# Codex · 1.1 preview
+# Codex · 1.5
 
 ## 手机直连
 
