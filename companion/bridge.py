@@ -142,7 +142,7 @@ def authorize(uid, space, reply):
                 account_for(rpc, space)
             except ValueError:
                 result = "mismatch"
-                rpc.call("account/logout", {})
+                rpc.call("account/logout", None)
                 break
             (home / "space").write_text(space)
             result = "ready"
@@ -191,7 +191,7 @@ def route(path, payload):
         try:
             rpc.initialize()
             if path == "/logout":
-                rpc.call("account/logout", {})
+                rpc.call("account/logout", None)
                 shutil.rmtree(home)
                 with lock:
                     profiles.pop(uid, None)
