@@ -42,7 +42,7 @@ struct PlansView: View {
                             }
                         }
                     }
-                }.padding(18)
+                }.padding(18).padding(.bottom, 36)
             }
             .background(WalletColors.background.ignoresSafeArea())
             .navigationTitle("Plans")
@@ -50,14 +50,7 @@ struct PlansView: View {
             .toolbar {
                 if !store.plans.isEmpty { addButton }
             }
-            .sheet(item: $editor) { plan in
-                PlanEditor(plan: plan, existing: store.plans.contains { $0.id == plan.id }) { updated in
-                    if let index = store.plans.firstIndex(where: { $0.id == plan.id }) {
-                        if let updated { store.plans[index] = updated }
-                        else { store.plans.remove(at: index) }
-                    } else if let updated { store.plans.append(updated) }
-                }
-            }
+            .planEditor($editor)
         }
     }
 
@@ -89,7 +82,7 @@ private struct PlanQuotaCard: View {
                     Spacer()
                     Button(action: edit) {
                         Image(systemName: "pencil").font(.headline)
-                            .frame(width: 40, height: 40)
+                            .frame(width: 44, height: 44)
                             .background(WalletColors.panelLight, in: Circle())
                     }.accessibilityLabel("Edit")
                 }
@@ -125,15 +118,14 @@ private struct PlanQuotaCard: View {
     }
 }
 
-struct QuotaRow: View {
+private struct QuotaRow: View {
     let window: QuotaWindow
     let reading: QuotaReading
     let now: Date
 
     var body: some View {
         let percent = reading.remaining(at: now)
-        let tint = (percent ?? 100) <= 20 ? WalletColors.warning :
-            (window == .weekly ? WalletColors.blue : WalletColors.accent)
+        let tint = window.tint(remaining: percent)
         VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Label(AppLocalization.string(window.rawValue),
@@ -169,5 +161,78 @@ struct QuotaRow: View {
                     .font(.caption).foregroundStyle(WalletColors.muted)
             }
         }.accessibilityElement(children: .combine)
+    }
+}
+
+private extension QuotaWindow {
+    func tint(remaining: Int?) -> Color {
+        guard let remaining else { return WalletColors.muted }
+        if remaining <= 20 { return WalletColors.warning }
+        return self == .weekly ? WalletColors.blue : WalletColors.accent
+    }
+}
+
+struct HomePlanRow: View {
+    let plan: Subscription
+    let now: Date
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                ProviderBadge(name: plan.name, size: 30)
+                Text(plan.name).font(.headline)
+                if plan.group != .other {
+                    Text(AppLocalization.string(plan.group.rawValue))
+                        .font(.caption.bold())
+                        .foregroundStyle(plan.group == .work ? WalletColors.blue : WalletColors.accent)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(WalletColors.panelLight, in: Capsule())
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "pencil").foregroundStyle(WalletColors.muted)
+            }
+            if plan.readings.isEmpty {
+                if plan.tracksBilling {
+                    LabeledContent("Next renewal") { Text(plan.renewal, style: .date) }
+                } else { Text("No quota recorded").foregroundStyle(WalletColors.muted) }
+            } else {
+                let stack = typeSize.isAccessibilitySize || plan.readings.count > 2
+                    ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 20))
+                stack {
+                    ForEach(plan.readings, id: \.window) { item in
+                        meter(item.window, item.reading)
+                    }
+                }
+            }
+        }
+    }
+
+    private func meter(_ window: QuotaWindow, _ reading: QuotaReading) -> some View {
+        let percent = reading.remaining(at: now)
+        let tint = window.tint(remaining: percent)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Text(AppLocalization.string(window.rawValue)).font(.caption.bold())
+                Spacer(minLength: 0)
+                if let percent {
+                    Text(AppLocalization.format("%@%% left", String(percent)))
+                        .lineLimit(1).minimumScaleFactor(0.84)
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(tint).monospacedDigit()
+                }
+            }
+            if let percent {
+                ProgressView(value: Double(percent), total: 100).tint(tint).accessibilityHidden(true)
+                if let countdown = reading.countdown(at: now) {
+                    Text(AppLocalization.format("Resets in %@", countdown))
+                        .font(.caption.monospacedDigit()).foregroundStyle(WalletColors.muted)
+                } else {
+                    Text("No reset time").font(.caption).foregroundStyle(WalletColors.muted)
+                }
+            } else {
+                Text("Update reading").font(.caption.bold()).foregroundStyle(WalletColors.warning)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -4,6 +4,15 @@ struct QuotaDraft {
     var text: String
     var reset: Date?
     let original: QuotaReading?
+    private(set) var enteringUsed = false
+
+    mutating func showUsed(_ used: Bool) {
+        guard enteringUsed != used else { return }
+        if let reading {
+            text = String(used ? 100 - reading.percent : reading.percent)
+        }
+        enteringUsed = used
+    }
 
     init(_ reading: QuotaReading?) {
         original = reading
@@ -13,7 +22,7 @@ struct QuotaDraft {
 
     var reading: QuotaReading? {
         guard let number = Int(text), (0...100).contains(number) else { return nil }
-        return QuotaReading(percent: number, reset: reset)
+        return QuotaReading(percent: enteringUsed ? 100 - number : number, reset: reset)
     }
 
     func valid(at now: Date) -> Bool {
@@ -87,6 +96,17 @@ struct PlanEditor: View {
                     }
                 }
                 Section("Manual quota") {
+                    Picker("Quota input", selection: Binding(
+                        get: { short.enteringUsed },
+                        set: { used in
+                            short.showUsed(used)
+                            weekly.showUsed(used)
+                            other.showUsed(used)
+                        }
+                    )) {
+                        Text("Remaining").tag(false)
+                        Text("Used").tag(true)
+                    }.pickerStyle(.segmented)
                     QuotaField(window: .fiveHour, entry: $short)
                     QuotaField(window: .weekly, entry: $weekly)
                     if showOther {
@@ -160,11 +180,16 @@ private struct QuotaField: View {
             HStack {
                 Text(AppLocalization.string(window.rawValue)).font(.headline)
                 Spacer()
-                Text("Remaining").foregroundStyle(.secondary)
+                if let reading = entry.reading {
+                    ProgressView(value: Double(entry.enteringUsed ? 100 - reading.percent : reading.percent), total: 100)
+                        .tint(reading.percent <= 20 ? WalletColors.warning : WalletColors.accent)
+                        .frame(maxWidth: 96)
+                        .accessibilityHidden(true)
+                }
                 TextField("—", text: $entry.text)
                     .keyboardType(.numberPad).multilineTextAlignment(.trailing)
                     .frame(width: 56).textFieldStyle(.roundedBorder)
-                    .accessibilityLabel(AppLocalization.string(window.rawValue) + " " + AppLocalization.string("Remaining"))
+                    .accessibilityLabel(AppLocalization.string(window.rawValue) + " " + AppLocalization.string(entry.enteringUsed ? "Used" : "Remaining"))
 
                 Text("%")
             }
@@ -172,15 +197,21 @@ private struct QuotaField: View {
                 if entry.reading == nil {
                     Text("Enter 0–100").foregroundStyle(WalletColors.warning)
                 } else if entry.reset != nil {
-                    DatePicker("Quota reset", selection: Binding(get: { entry.reset ?? Date() }, set: { entry.reset = $0 }))
-                        .font(.subheadline)
-                    HStack {
-                        if let reset = entry.reset, reset <= Date() {
-                            Text("Reset time passed").foregroundStyle(WalletColors.warning)
-                        }
-                        Spacer()
-                        Button("Clear reset time") { entry.reset = nil }.buttonStyle(.borderless)
-                    }.font(.caption)
+                    HStack(spacing: 4) {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .foregroundStyle(WalletColors.muted)
+                            .accessibilityHidden(true)
+                        DatePicker("Quota reset", selection: Binding(get: { entry.reset ?? Date() }, set: { entry.reset = $0 }))
+                            .labelsHidden()
+                        Spacer(minLength: 0)
+                        Button { entry.reset = nil } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                .frame(width: 44, height: 44)
+                        }.buttonStyle(.borderless).accessibilityLabel("Clear reset time")
+                    }
+                    if let reset = entry.reset, reset <= Date() {
+                        Text("Reset time passed").font(.caption).foregroundStyle(WalletColors.warning)
+                    }
                 } else {
                     Button("Set reset time") {
                         entry.reset = Calendar.current.date(byAdding: .hour, value: 1, to: Date())
@@ -188,5 +219,27 @@ private struct QuotaField: View {
                 }
             }
         }.padding(.vertical, 4)
+    }
+}
+
+extension View {
+    func planEditor(_ selection: Binding<Subscription?>) -> some View {
+        sheet(item: selection) { plan in
+            PlanEditorSheet(plan: plan)
+        }
+    }
+}
+
+private struct PlanEditorSheet: View {
+    @EnvironmentObject private var store: WalletStore
+    let plan: Subscription
+
+    var body: some View {
+        PlanEditor(plan: plan, existing: store.plans.contains { $0.id == plan.id }) { updated in
+            if let index = store.plans.firstIndex(where: { $0.id == plan.id }) {
+                if let updated { store.plans[index] = updated }
+                else { store.plans.remove(at: index) }
+            } else if let updated { store.plans.append(updated) }
+        }
     }
 }

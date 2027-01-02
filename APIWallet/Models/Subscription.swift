@@ -36,15 +36,6 @@ struct Subscription: Identifiable, Codable, Equatable {
         return result
     }
 
-    func priorityReading(at date: Date) -> (window: QuotaWindow, reading: QuotaReading)? {
-        readings.min { lhs, rhs in
-            let a = lhs.reading.remaining(at: date) ?? 101
-            let b = rhs.reading.remaining(at: date) ?? 101
-            if a != b { return a < b }
-            return (lhs.reading.reset ?? .distantFuture) < (rhs.reading.reset ?? .distantFuture)
-        }
-    }
-
     var monthlyPrice: Decimal { annual ? price / 12 : price }
 
     func daysUntilRenewal(from date: Date, calendar: Calendar = .current) -> Int {

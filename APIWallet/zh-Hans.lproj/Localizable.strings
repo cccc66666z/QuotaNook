@@ -682,3 +682,6 @@
 "Choose account" = "请选择账户";
 "API account" = "API 账户";
 "Saving does not test your key. Enabled accounts refresh on launch, foreground and manual refresh." = "保存时不测试密钥。已启用的账户会在启动、回到前台或手动刷新时更新。";
+"Used" = "已用";
+"Quota input" = "额度录入方式";
+"%@%% left" = "剩余 %@%%";
