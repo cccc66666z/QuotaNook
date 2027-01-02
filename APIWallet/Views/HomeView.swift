@@ -38,6 +38,7 @@ struct HomeView: View {
     @State private var search = ""
     @State private var filter = OverviewFilter.all
     @State private var editingPlan: Subscription?
+    @State private var connect = false
     @State private var showingAdd = false
     @State private var report: String?
     @State private var sortByName = false
@@ -58,12 +59,27 @@ struct HomeView: View {
                         }
                     }
                     if store.accounts.isEmpty && store.plans.isEmpty {
-                        ContentUnavailableView {
-                            Label("No API accounts yet", systemImage: "wallet.pass")
-                        } description: {
-                            Text("Add an API account for balances or use Plans for memberships.")
+                        VStack(alignment: .leading, spacing: 18) {
+                            Image(systemName: "gauge.with.dots.needle.67percent").font(.largeTitle)
+                            Text("Track a subscription").font(.title2.bold())
+                            Button { connect = true } label: {
+                                Label("Connect ChatGPT", systemImage: "arrow.up.right.circle.fill")
+                                    .font(.headline).padding(14).frame(maxWidth: .infinity)
+                                    .foregroundStyle(Color(ink: 0x263678)).background(.white, in: Capsule())
+                            }
+                            Button("Manual quota") { editingPlan = Subscription(billingEnabled: false) }
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }.padding(22).foregroundStyle(.white)
+                        .background(TideSurface()).clipShape(RoundedRectangle(cornerRadius: 26))
+                        Button { showingAdd = true } label: {
+                            WalletCard { Label("Add API account", systemImage: "key.horizontal.fill").font(.headline) }
                         }
                     } else if !store.accounts.isEmpty {
+                        HStack {
+                            Text("API accounts").font(.title3.bold())
+                            Text(String(store.accounts.count)).font(.subheadline.bold()).foregroundStyle(WalletColors.muted)
+                            Spacer()
+                        }.padding(.top, 4)
                         if store.accounts.count > 1 {
                             SyncOverview(accounts: store.accounts, filter: $filter, search: $search)
                             controls
@@ -95,6 +111,7 @@ struct HomeView: View {
             .navigationDestination(for: UUID.self) { AccountDetailView(accountID: $0) }
             .toolbar(.hidden, for: .navigationBar)
         }
+        .sheet(isPresented: $connect) { CodexView() }
         .planEditor($editingPlan)
         .sheet(isPresented: $showingAdd) { AddAccountView() }
     }
@@ -103,17 +120,19 @@ struct HomeView: View {
         let plans = Subscription.ordered(store.plans, by: PlanOrder(rawValue: order) ?? .saved, now: now)
         let alerts = store.accounts.filter { $0.hasBudgetWarning(at: now) }.count
         return VStack(spacing: 10) {
-            if !store.plans.isEmpty {
-                WalletCard {
-                    VStack(alignment: .leading, spacing: 14) {
-                        ForEach(plans) { plan in
-                            if plan.id != plans.first?.id { Divider() }
-                            Button { editingPlan = plan } label: {
-                                HomePlanRow(plan: plan, now: now)
-                                    .contentShape(Rectangle())
+            if let first = plans.first {
+                Button { editingPlan = first } label: {
+                    FeaturedQuota(plan: first, now: now)
+                }.buttonStyle(.plain)
+                if plans.count > 1 {
+                    WalletCard {
+                        VStack(alignment: .leading, spacing: 15) {
+                            ForEach(Array(plans.dropFirst())) { plan in
+                                if plan.id != plans[1].id { Divider() }
+                                Button { editingPlan = plan } label: {
+                                    HomePlanRow(plan: plan, now: now).contentShape(Rectangle())
+                                }.buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityHint(Text(plan.codexID == nil ? AppLocalization.string("Edit") : "Codex"))
                         }
                     }
                 }
@@ -139,6 +158,14 @@ struct HomeView: View {
             Text("QuotaNook").font(.system(.title, design: .rounded, weight: .bold))
                 .foregroundStyle(WalletColors.primaryText)
             Spacer()
+            if store.deviceBusy || store.codexBusy {
+                ProgressView()
+            } else if store.deviceFailed || store.codexFailed {
+                Button { store.selectedTab = .plans } label: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(WalletColors.warning)
+                        .frame(width: 44, height: 44)
+                }.accessibilityLabel("Sync failed")
+            }
             if store.monitoredAccountCount > 1 {
                 Button { Task { await refresh(.all) } } label: {
                     Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
@@ -147,17 +174,19 @@ struct HomeView: View {
                 .accessibilityLabel("Manually refresh official data")
                 .disabled(store.isRefreshing)
             }
-            Menu {
-                Button { editingPlan = Subscription(billingEnabled: false) } label: {
-                    Label("Add plan", systemImage: "calendar.badge.plus")
-                }
-                Button { showingAdd = true } label: {
-                    Label("Add API account", systemImage: "key.horizontal")
-                }
-            } label: {
-                Image(systemName: "plus").font(.headline).foregroundStyle(WalletColors.background)
-                    .frame(width: 44, height: 44).background(WalletColors.accent, in: Circle())
-            }.accessibilityLabel("Add")
+            if !store.plans.isEmpty || !store.accounts.isEmpty {
+                Menu {
+                    Button { connect = true } label: {
+                        Label("Connect ChatGPT", systemImage: "person.crop.circle.badge.plus")
+                    }
+                    Button { editingPlan = Subscription(billingEnabled: false) } label: {
+                        Label("Manual quota", systemImage: "calendar.badge.plus")
+                    }
+                    Button { showingAdd = true } label: {
+                        Label("Add API account", systemImage: "key.horizontal")
+                    }
+                } label: { AddGlyph() }.accessibilityLabel("Add")
+            }
         }
     }
 
@@ -240,40 +269,11 @@ private struct SyncOverview: View {
     }
 
     var body: some View {
-        let live = count(.live)
-        let synced = count(.synced)
-        VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Account Overview").font(.headline)
-                    Text(AppLocalization.count(accounts.count, singular: "%@ account", plural: "%@ accounts"))
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    Text(AppLocalization.count(live, singular: "%@ live query", plural: "%@ live queries"))
-                        .font(.subheadline)
-                }
-                Spacer()
-                ZStack {
-                    Circle().stroke(WalletColors.mint.opacity(0.18), lineWidth: 9)
-                    Circle().trim(from: 0, to: CGFloat(synced) / CGFloat(max(1, live)))
-                        .stroke(WalletColors.mint, style: StrokeStyle(lineWidth: 9, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Image(systemName: "waveform.path.ecg").font(.title).foregroundStyle(WalletColors.mint)
-                }
-                .frame(width: 76, height: 76).padding(6)
-                .accessibilityHidden(true)
-            }
-            HStack(spacing: 6) {
-                tile(.synced, color: WalletColors.mint)
-                tile(.pending, color: WalletColors.blue)
-                tile(.failed, color: WalletColors.warning)
-            }
+        HStack(spacing: 8) {
+            tile(.synced, color: WalletColors.mint)
+            tile(.pending, color: WalletColors.blue)
+            tile(.failed, color: WalletColors.warning)
         }
-        .padding(18)
-        .foregroundStyle(WalletColors.primaryText)
-        .background(LinearGradient(colors: [WalletColors.accent.opacity(0.18), WalletColors.panel],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 26))
-        .overlay(RoundedRectangle(cornerRadius: 26).stroke(WalletColors.stroke))
     }
 
     private func tile(_ status: OverviewFilter, color: Color) -> some View {
@@ -355,10 +355,7 @@ private struct HomeAccountSnapshotCard: View {
                     Divider().overlay(WalletColors.stroke)
                     HStack {
                         if let date = account.lastUpdated {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(AppLocalization.string("Last successful read"))
-                                Text(date.formatted(date: .abbreviated, time: .shortened))
-                            }
+                            Label(date.formatted(.dateTime.month().day().hour().minute()), systemImage: "clock")
                             .font(.caption).foregroundStyle(WalletColors.muted)
                         }
                         Spacer()
@@ -428,5 +425,79 @@ private struct HomeAccountSnapshotCard: View {
             metric("Total costs for the past 30 days · SELF",
                    metrics.dailyCosts.isEmpty ? AppLocalization.string("No cost records") : metrics.formattedTotalsByCurrency)
         }
+    }
+}
+
+private struct FeaturedQuota: View {
+    let plan: Subscription
+    let now: Date
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 21) {
+            HStack(spacing: 12) {
+                ProviderBadge(name: plan.name, size: 38)
+                    .padding(3).background(Color.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 15))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(plan.name).font(.headline)
+                    HStack(spacing: 6) {
+                        if plan.group != .other {
+                            Label(AppLocalization.string(plan.group.rawValue),
+                                  systemImage: plan.group == .work ? "briefcase.fill" : "person.fill")
+                        }
+                        if let date = plan.codexUpdated {
+                            Text(AppLocalization.format("Synced · %@", date.formatted(.dateTime.month().day().hour().minute())))
+                                .foregroundStyle(now.timeIntervalSince(date) > 900 ? Color(ink: 0xFFCB92) : .white)
+                        } else { Text("Manual") }
+                    }.font(.caption.weight(.medium)).opacity(0.9)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: plan.pinned == true ? "pin.fill" : "arrow.up.right")
+                    .font(.subheadline.bold()).frame(width: 32, height: 32)
+                    .background(.white.opacity(0.14), in: Circle())
+            }
+            if plan.readings.isEmpty {
+                if plan.tracksBilling {
+                    LabeledContent("Next renewal") { Text(plan.renewal, style: .date) }
+                } else { Text("No quota recorded") }
+            } else {
+                let columns = typeSize.isAccessibilitySize || plan.readings.count > 2
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 22))
+                columns {
+                    ForEach(plan.readings) { item in
+                        gauge(item)
+                    }
+                }
+            }
+        }.padding(21).frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(.white)
+        .background(TideSurface()).clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: WalletColors.heroStart.opacity(0.16), radius: 12, y: 6)
+    }
+
+    private func gauge(_ item: QuotaItem) -> some View {
+        let percent = item.reading.remaining(at: now)
+        let color = (percent ?? 100) <= 20 ? Color(ink: 0xFFBD88)
+            : Color(ink: item.window == .weekly ? 0x90DEFF : 0x6CF5CE)
+        return VStack(alignment: .leading, spacing: 7) {
+            Text(item.title).font(.subheadline.weight(.semibold))
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(percent.map { String($0) + "%" } ?? "—")
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.68)
+                if percent != nil { Text("Remaining").font(.caption2.bold()).opacity(0.9) }
+            }
+            GeometryReader { proxy in
+                Capsule().fill(.white.opacity(0.24)).overlay(alignment: .leading) {
+                    Capsule().fill(color).frame(width: proxy.size.width * CGFloat(percent ?? 0) / 100)
+                }
+            }.frame(height: 7).accessibilityHidden(true)
+            if percent == nil {
+                Text("Update reading").font(.caption.bold()).foregroundStyle(Color(ink: 0xFFCB92))
+            } else if let time = item.reading.countdown(at: now) {
+                Text(AppLocalization.format("Resets in %@", time)).font(.caption.monospacedDigit())
+            } else { Text("No reset time").font(.caption) }
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 }
