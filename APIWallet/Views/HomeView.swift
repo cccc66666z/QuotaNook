@@ -35,6 +35,7 @@ enum OverviewFilter: String, CaseIterable {
 struct HomeView: View {
     @EnvironmentObject private var store: WalletStore
     @AppStorage("quota.planOrder") private var order = PlanOrder.saved.rawValue
+    @State private var searching = false
     @State private var search = ""
     @State private var filter = OverviewFilter.all
     @State private var editingPlan: Subscription?
@@ -67,7 +68,7 @@ struct HomeView: View {
                                     .font(.headline).padding(14).frame(maxWidth: .infinity)
                                     .foregroundStyle(Color(ink: 0x263678)).background(.white, in: Capsule())
                             }
-                            Button("Manual quota") { editingPlan = Subscription(billingEnabled: false) }
+                            MembershipMenu { editingPlan = Subscription(name: $0, billingEnabled: false) }
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }.padding(22).foregroundStyle(.white)
                         .background(TideSurface()).clipShape(RoundedRectangle(cornerRadius: 26))
@@ -75,14 +76,12 @@ struct HomeView: View {
                             WalletCard { Label("Add API account", systemImage: "key.horizontal.fill").font(.headline) }
                         }
                     } else if !store.accounts.isEmpty {
-                        HStack {
-                            Text("API accounts").font(.title3.bold())
-                            Text(String(store.accounts.count)).font(.subheadline.bold()).foregroundStyle(WalletColors.muted)
-                            Spacer()
-                        }.padding(.top, 4)
-                        if store.accounts.count > 1 {
-                            SyncOverview(accounts: store.accounts, filter: $filter, search: $search)
-                            controls
+                        accountHeader
+                        if searching && store.accounts.count > 1 { searchField }
+                        if filter != .all && store.accounts.count > 1 {
+                            Button { filter = .all } label: {
+                                Label(AppLocalization.string(filter.rawValue), systemImage: "xmark.circle.fill")
+                            }.font(.subheadline.bold())
                         }
                         refreshStatus
                         let results = store.accounts.count > 1 ? visible : store.accounts
@@ -100,13 +99,12 @@ struct HomeView: View {
                         }
                     }
                 }
-                .padding(18).padding(.bottom, 36)
+                .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 36)
             }
             .background(WalletColors.background.ignoresSafeArea())
             .scrollDismissesKeyboard(.immediately)
             .refreshable {
-                if store.monitoredAccountCount > 0 { await refresh(.all) }
-                await store.refreshCodex()
+                await refreshDashboard()
             }
             .navigationDestination(for: UUID.self) { AccountDetailView(accountID: $0) }
             .toolbar(.hidden, for: .navigationBar)
@@ -166,8 +164,8 @@ struct HomeView: View {
                         .frame(width: 44, height: 44)
                 }.accessibilityLabel("Sync failed")
             }
-            if store.monitoredAccountCount > 1 {
-                Button { Task { await refresh(.all) } } label: {
+            if store.monitoredAccountCount > 0 || store.plans.contains(where: { $0.codexID != nil }) {
+                Button { Task { await refreshDashboard() } } label: {
                     Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
                         .background(WalletColors.panelLight, in: Circle())
                 }
@@ -179,15 +177,20 @@ struct HomeView: View {
                     Button { connect = true } label: {
                         Label("Connect ChatGPT", systemImage: "person.crop.circle.badge.plus")
                     }
-                    Button { editingPlan = Subscription(billingEnabled: false) } label: {
-                        Label("Manual quota", systemImage: "calendar.badge.plus")
-                    }
+                    MembershipMenu { editingPlan = Subscription(name: $0, billingEnabled: false) }
                     Button { showingAdd = true } label: {
                         Label("Add API account", systemImage: "key.horizontal")
                     }
                 } label: { AddGlyph() }.accessibilityLabel("Add")
             }
         }
+    }
+
+    @MainActor
+    private func refreshDashboard() async {
+        async let subscriptions: Void = store.refreshCodex()
+        if store.monitoredAccountCount > 0 { await refresh(.all) }
+        await subscriptions
     }
 
     @MainActor
@@ -225,72 +228,45 @@ struct HomeView: View {
         }
     }
 
-    private var controls: some View {
-        VStack(spacing: 12) {
-            HStack {
+    private var accountHeader: some View {
+        HStack(spacing: 8) {
+            Text("API accounts").font(.title3.bold())
+            Text(String(store.accounts.count)).font(.caption.bold())
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(WalletColors.panelLight, in: Capsule())
+            Spacer(minLength: 0)
+            if store.accounts.count > 1 {
+                Button {
+                    searching.toggle()
+                    if !searching { search = "" }
+                } label: {
+                    Image(systemName: searching ? "xmark" : "magnifyingglass").frame(width: 44, height: 44)
+                }.accessibilityLabel("Search accounts or providers")
                 Menu {
                     Picker("Account Overview", selection: $filter) {
                         ForEach(OverviewFilter.allCases, id: \.self) { item in
                             Text(AppLocalization.string(item.rawValue)).tag(item)
                         }
                     }
+                    Toggle("Name A–Z", isOn: $sortByName)
                 } label: {
-                    Label(AppLocalization.string(filter.rawValue), systemImage: "line.3.horizontal.decrease.circle")
-                        .font(.headline)
-                }
-                Spacer()
-                Button { sortByName.toggle() } label: {
-                    Label(AppLocalization.string(sortByName ? "Name A–Z" : "Default order"),
-                          systemImage: "arrow.up.arrow.down").font(.subheadline)
-                }
+                    Image(systemName: filter == .all && !sortByName ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                        .font(.title3).frame(width: 44, height: 44)
+                }.accessibilityLabel("Account Overview")
             }
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(WalletColors.muted)
-                TextField(AppLocalization.string("Search accounts or providers"), text: $search)
-                    .autocorrectionDisabled().submitLabel(.search)
-                if !search.isEmpty {
-                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .accessibilityLabel(Text(AppLocalization.string("Clear search")))
-                }
-            }
-            .padding(12)
-            .background(WalletColors.panelLight, in: RoundedRectangle(cornerRadius: 14))
-        }
-    }
-}
-
-private struct SyncOverview: View {
-    let accounts: [ProviderAccount]
-    @Binding var filter: OverviewFilter
-    @Binding var search: String
-
-    private func count(_ status: OverviewFilter) -> Int {
-        accounts.filter { status.matches($0, search: "") }.count
+        }.foregroundStyle(WalletColors.primaryText)
     }
 
-    var body: some View {
-        HStack(spacing: 8) {
-            tile(.synced, color: WalletColors.mint)
-            tile(.pending, color: WalletColors.blue)
-            tile(.failed, color: WalletColors.warning)
-        }
-    }
-
-    private func tile(_ status: OverviewFilter, color: Color) -> some View {
-        Button {
-            search = ""
-            filter = filter == status ? .all : status
-        } label: {
-            VStack(spacing: 5) {
-                Text(String(count(status))).font(.title2.bold().monospacedDigit()).foregroundStyle(color)
-                Text(AppLocalization.string(status.rawValue)).font(.caption).multilineTextAlignment(.center)
+    private var searchField: some View {
+        HStack {
+            Image(systemName: "magnifyingglass").foregroundStyle(WalletColors.muted)
+            TextField("Search accounts or providers", text: $search)
+                .autocorrectionDisabled().submitLabel(.search)
+            if !search.isEmpty {
+                Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .accessibilityLabel("Clear search")
             }
-            .padding(.vertical, 10).frame(maxWidth: .infinity)
-            .background(color.opacity(filter == status ? 0.22 : 0.07), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(filter == status ? color : .clear))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(filter == status ? .isSelected : [])
+        }.padding(12).background(WalletColors.panelLight, in: RoundedRectangle(cornerRadius: 14))
     }
 }
 
@@ -317,6 +293,7 @@ extension ProviderAccount {
 }
 
 private struct HomeAccountSnapshotCard: View {
+    @Environment(\.fx) private var fx
     @AppStorage("apiwallet.forecastDays") private var warningDays = 3
     let account: ProviderAccount
     let isRefreshing: Bool
@@ -334,39 +311,35 @@ private struct HomeAccountSnapshotCard: View {
 
     var body: some View {
         WalletCard {
-            VStack(alignment: .leading, spacing: 14) {
-                NavigationLink(value: account.id) {
-                    HStack(spacing: 12) {
-                        ProviderBadge(name: account.name, providerID: account.providerIconID, size: 44)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(account.displayName).font(.headline).foregroundStyle(WalletColors.primaryText)
-                            Text(AppLocalization.string(status.rawValue))
-                                .font(.caption.bold()).foregroundStyle(tint)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(WalletColors.muted)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 6) {
+                    NavigationLink(value: account.id) {
+                        HStack(spacing: 10) {
+                            ProviderBadge(name: account.name, providerID: account.providerIconID, size: 38)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(account.displayName).font(.headline).foregroundStyle(WalletColors.primaryText)
+                                HStack(spacing: 5) {
+                                    Circle().fill(tint).frame(width: 6, height: 6)
+                                    Text(AppLocalization.string(status.rawValue)).foregroundStyle(tint)
+                                    if let date = account.lastUpdated {
+                                        Text(date.formatted(.dateTime.month().day().hour().minute()))
+                                            .foregroundStyle(WalletColors.muted)
+                                    }
+                                }.font(.caption)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(WalletColors.muted)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    if account.canRefreshLiveData {
+                        Button(action: onRefresh) {
+                            Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
+                                .background(WalletColors.panelLight, in: Circle())
+                        }.accessibilityLabel("Refresh").disabled(isRefreshing)
                     }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 readings
                 if let budget = account.budget { BudgetMeter(account: account, budget: budget) }
-                if account.canRefreshLiveData {
-                    Divider().overlay(WalletColors.stroke)
-                    HStack {
-                        if let date = account.lastUpdated {
-                            Label(date.formatted(.dateTime.month().day().hour().minute()), systemImage: "clock")
-                            .font(.caption).foregroundStyle(WalletColors.muted)
-                        }
-                        Spacer()
-                        Button(action: onRefresh) {
-                            Label(AppLocalization.string(status == .failed ? "Retry read" : "Refresh"),
-                                  systemImage: "arrow.clockwise")
-                                .font(.subheadline.bold()).frame(minHeight: 44)
-                        }
-                        .disabled(isRefreshing)
-                    }
-                }
             }
         }
     }
@@ -381,10 +354,10 @@ private struct HomeAccountSnapshotCard: View {
 
     @ViewBuilder private var readings: some View {
         if account.isDeepSeekAccount {
-            ForEach(account.balanceInfos) { balance in
+            if let balance = account.primaryBalance {
                 HStack {
                     VStack(alignment: .leading, spacing: 6) {
-                        metric(balance.currency.uppercased(), balance.formattedTotal)
+                        metric("Current balance", fx.balance(account))
                         if account.forecast(for: balance).warns(within: warningDays) {
                             Label("Running low", systemImage: "exclamationmark.triangle.fill")
                                 .font(.caption.bold()).foregroundStyle(WalletColors.warning)
@@ -392,7 +365,7 @@ private struct HomeAccountSnapshotCard: View {
                     }
                     Spacer()
                     let values = account.recentBalances(currency: balance.currency)
-                    if values.count > 1 {
+                    if values.contains(where: { $0 != values.first }), account.balanceInfos.filter({ $0.totalBalance != 0 }).count <= 1 {
                         Chart(values.indices, id: \.self) { index in
                             LineMark(x: .value("Index", index), y: .value("Balance", values[index]))
                                 .foregroundStyle(WalletColors.accent)
@@ -408,7 +381,7 @@ private struct HomeAccountSnapshotCard: View {
             let amount = metrics.preferredRemainingAmount
             let missing = metrics.hasEffectiveBudget || metrics.limit != nil ? "—" : AppLocalization.string("No limit set for this key")
             metric(metrics.hasEffectiveBudget ? "Remaining effective budget" : "Remaining key limit",
-                   amount?.formatted(.currency(code: "USD")) ?? missing)
+                   amount.map { fx.money(Decimal($0), "USD") } ?? missing)
             if metrics.hasEffectiveBudget {
                 switch HomeBudgetScopeDisplayState(scope: metrics.effectiveBudgetScope) {
                 case .keyLimit: Text("Budget applies to this API Key").font(.caption)
@@ -420,10 +393,10 @@ private struct HomeAccountSnapshotCard: View {
             metric("totalBalance · Unit not specified",
                    metrics.totalBalance?.formatted(.number.precision(.fractionLength(0...6))) ?? "—")
         } else if account.isTogetherAIAccount, let metrics = account.togetherUsageMetrics {
-            metric("Organization usage this month · USD", metrics.totalCostUSD.formatted(.currency(code: "USD")))
+            metric("Organization usage cost this month", fx.money(Decimal(metrics.totalCostUSD), "USD"))
         } else if account.isFireworksAccount, let metrics = account.fireworksUsageMetrics {
             metric("Total costs for the past 30 days · SELF",
-                   metrics.dailyCosts.isEmpty ? AppLocalization.string("No cost records") : metrics.formattedTotalsByCurrency)
+                   metrics.dailyCosts.isEmpty ? AppLocalization.string("No cost records") : fx.fireworks(metrics))
         }
     }
 }

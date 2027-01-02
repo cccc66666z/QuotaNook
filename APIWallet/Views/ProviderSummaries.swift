@@ -41,10 +41,11 @@ struct SiliconFlowAccountSummary: View {
 }
 
 struct TogetherUsageSummary: View {
+    @Environment(\.fx) private var fx
     let metrics: TogetherUsageMetrics
 
     private var formattedTotal: String {
-        "US$\(metrics.totalCostUSD.formatted(.number.precision(.fractionLength(2))))"
+        fx.money(Decimal(metrics.totalCostUSD), "USD")
     }
 
     var body: some View {
@@ -55,7 +56,7 @@ struct TogetherUsageSummary: View {
                     Text(formattedTotal).font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
                 }
                 Spacer()
-                Text("USD · Beta")
+                Text("Beta")
                     .font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.warning)
                     .padding(.horizontal, 9).padding(.vertical, 6).background(WalletColors.panelLight, in: Capsule())
             }
@@ -86,6 +87,7 @@ struct TogetherUsageSummary: View {
 }
 
 struct FireworksUsageSummary: View {
+    @Environment(\.fx) private var fx
     let metrics: FireworksUsageMetrics
 
     private func formattedDay(_ date: Date) -> String {
@@ -105,7 +107,7 @@ struct FireworksUsageSummary: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Costs for the past 30 UTC days").font(.system(size: 11, weight: .medium)).foregroundStyle(WalletColors.muted)
-                    Text(AppLocalization.string(metrics.dailyCosts.isEmpty ? "No cost records" : metrics.formattedTotalsByCurrency))
+                    Text(AppLocalization.string(metrics.dailyCosts.isEmpty ? "No cost records" : fx.fireworks(metrics)))
                         .font(.system(size: 23, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
                         .lineLimit(2).minimumScaleFactor(0.75)
                 }
@@ -147,6 +149,7 @@ struct FireworksUsageSummary: View {
 }
 
 struct OpenRouterUsageSummary: View {
+    @Environment(\.fx) private var fx
     let metrics: OpenRouterMetrics
 
     private var hasEffectiveBudget: Bool { metrics.hasEffectiveBudget }
@@ -174,7 +177,7 @@ struct OpenRouterUsageSummary: View {
 
     private func money(_ value: Double?) -> String {
         guard let value else { return "—" }
-        return "US$\(value.formatted(.number.precision(.fractionLength(2))))"
+        return fx.money(Decimal(value), "USD")
     }
 
     private func usageCell(_ title: String, value: Double?) -> some View {

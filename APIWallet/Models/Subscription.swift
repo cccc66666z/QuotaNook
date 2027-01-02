@@ -1,7 +1,7 @@
 import Foundation
 
 struct Subscription: Identifiable, Codable, Equatable {
-    static let presets = ["ChatGPT Plus", "ChatGPT Pro", "ChatGPT Business", "ChatGPT Enterprise", "Claude Pro", "Claude Max", "Google AI Pro", "Google AI Ultra"]
+    static let presets = PlanFamily.catalog.flatMap(\.tiers)
     static let currencies = ["USD", "CNY", "EUR", "GBP", "JPY", "HKD", "TWD", "CAD", "AUD", "INR", "KRW", "SGD"]
     var id = UUID()
     var name = "ChatGPT Plus"

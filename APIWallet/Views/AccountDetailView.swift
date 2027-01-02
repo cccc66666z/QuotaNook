@@ -57,6 +57,7 @@ struct AccountDetailView: View {
 }
 
 struct HomeAccountCard: View {
+    @Environment(\.fx) private var fx
     let account: ProviderAccount
     let hasKey: Bool
     let onCopy: () -> Void
@@ -64,9 +65,9 @@ struct HomeAccountCard: View {
     let onDelete: () -> Void
     let showsActions: Bool
 
-    private var cnyHistory: [Double] {
+    private var balanceHistory: [Double] {
         account.balanceSnapshots.compactMap { snapshot in
-            snapshot.balances.first(where: { $0.currency.uppercased() == "CNY" })?.totalBalance
+            snapshot.balances.first(where: { $0.currency.uppercased() == account.balanceCurrency?.uppercased() })?.totalBalance
         }
     }
 
@@ -119,7 +120,7 @@ struct HomeAccountCard: View {
                         if account.isFireworksAccount {
                             Text("Total costs for the past 30 days · SELF")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
-                            Text(AppLocalization.string(account.fireworksUsageMetrics.map { $0.dailyCosts.isEmpty ? "No cost records" : $0.formattedTotalsByCurrency } ?? "Not synced"))
+                            Text(AppLocalization.string(account.fireworksUsageMetrics.map { $0.dailyCosts.isEmpty ? "No cost records" : fx.fireworks($0) } ?? "Not synced"))
                                 .font(.system(.title3, design: .rounded, weight: .semibold))
                                 .foregroundStyle(account.fireworksUsageMetrics == nil ? WalletColors.muted : WalletColors.primaryText)
                                 .lineLimit(1).minimumScaleFactor(0.72)
@@ -144,7 +145,7 @@ struct HomeAccountCard: View {
                             Text("Official raw SiliconFlow fields")
                                 .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                         } else if account.isTogetherAIAccount {
-                            Text("Organization usage this month · USD")
+                            Text("Organization usage cost this month")
                                 .font(.system(size: 11)).foregroundStyle(WalletColors.muted)
                             Text(AppLocalization.string(account.togetherUsageMetrics.map { money($0.totalCostUSD) } ?? "Not synced"))
                                 .font(.system(.title3, design: .rounded, weight: .semibold))
@@ -154,7 +155,7 @@ struct HomeAccountCard: View {
                                 .font(.system(size: 10)).foregroundStyle(WalletColors.warning)
                         } else {
                             Text("Current balance").font(.system(size: 11)).foregroundStyle(WalletColors.muted)
-                            Text(account.formattedBalance())
+                            Text(fx.balance(account))
                                 .font(.system(.title3, weight: .semibold)).foregroundStyle(account.primaryBalance == nil ? WalletColors.muted : WalletColors.primaryText)
                                 .lineLimit(1).minimumScaleFactor(0.78)
                             if let primary = account.primaryBalance {
@@ -167,8 +168,8 @@ struct HomeAccountCard: View {
                                 ))
                                     .font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                             }
-                            if account.isDeepSeekAccount, account.balanceInfos.count > 1 {
-                                Text(account.balanceInfos.filter { $0.currency.caseInsensitiveCompare(account.balanceCurrency ?? "") != .orderedSame }.map(\.formattedTotal).joined(separator: " · "))
+                            if account.isDeepSeekAccount, account.balanceInfos.filter({ $0.totalBalance != 0 }).count > 1 {
+                                Text(account.balanceInfos.filter { $0.totalBalance != 0 }.map(\.formattedTotal).joined(separator: " · "))
                                     .font(.system(size: 10)).foregroundStyle(WalletColors.muted)
                             }
                         }
@@ -194,12 +195,12 @@ struct HomeAccountCard: View {
                         .frame(width: 72, height: 30)
                     } else if account.isTogetherAIAccount {
                         VStack(alignment: .trailing, spacing: 3) {
-                            Text("USD").font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
+                            Text(fx.target.isEmpty ? "USD" : fx.target).font(.system(size: 10, weight: .semibold)).foregroundStyle(WalletColors.accent)
                             Text("Organization · Beta").font(.system(size: 9)).foregroundStyle(WalletColors.muted)
                         }
                         .frame(width: 72, height: 30)
-                    } else {
-                        BalanceSparkline(values: cnyHistory, color: WalletColors.accent).frame(width: 72, height: 30)
+                    } else if Set(balanceHistory).count > 1 {
+                        BalanceSparkline(values: balanceHistory, color: WalletColors.accent).frame(width: 72, height: 30)
                     }
                 }
                 if account.isSiliconFlowAccount {
@@ -297,7 +298,7 @@ struct HomeAccountCard: View {
 
     private func money(_ value: Double?) -> String {
         guard let value else { return "—" }
-        return "US$\(value.formatted(.number.precision(.fractionLength(2))))"
+        return fx.money(Decimal(value), "USD")
     }
 
     private func metadataCell(_ title: String, value: String) -> some View {

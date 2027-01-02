@@ -26,13 +26,13 @@ struct RootView: View {
             }
             .tint(WalletColors.accent)
         }
+        .modifier(ExchangeHost())
         .preferredColorScheme(WalletThemeMode(rawValue: themeMode).map { $0 == .night ? ColorScheme.dark : .light })
         .onAppear {
             if WalletThemeMode(rawValue: themeMode) == nil {
                 themeMode = WalletThemeMode.resolve(themeMode, dark: UIScreen.main.traitCollection.userInterfaceStyle == .dark).rawValue
             }
         }
-        .task { await store.refreshCodex() }
         .task {
             _ = await store.refreshBalances()
             if refreshPolicy.finishInitialRefresh() {

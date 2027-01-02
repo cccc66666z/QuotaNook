@@ -26,6 +26,7 @@ struct BudgetView: View {
 }
 
 struct BudgetMeter: View {
+    @Environment(\.fx) private var fx
     let account: ProviderAccount
     let budget: APIBudget
 
@@ -41,9 +42,9 @@ struct BudgetMeter: View {
                 if let used = budget.spent(for: account, now: context.date) {
                     let ratio = budget.fraction(used)
                     HStack {
-                        Text(used, format: .currency(code: budget.currency).presentation(.isoCode))
+                        Text(fx.money(used, budget.currency))
                         Text("/")
-                        Text(budget.limit, format: .currency(code: budget.currency))
+                        Text(fx.money(budget.limit, budget.currency))
                     }.font(.subheadline.bold()).monospacedDigit()
                     ProgressView(value: ratio).tint(ratio >= 0.8 ? WalletColors.warning : WalletColors.mint)
                     if used >= budget.limit {
@@ -53,7 +54,7 @@ struct BudgetMeter: View {
                             .foregroundStyle(WalletColors.warning)
                     }
                 } else {
-                    Text(budget.limit, format: .currency(code: budget.currency).presentation(.isoCode))
+                    Text(fx.money(budget.limit, budget.currency))
                     Text("Current month unavailable").font(.caption)
                 }
             }

@@ -96,7 +96,7 @@ struct CodexDevice {
     private func post(_ path: String, _ fields: [String: String], form: Bool = false) async throws -> (Int, Data) {
         var request = URLRequest(url: Self.auth.appendingPathComponent(path), timeoutInterval: 25)
         request.httpMethod = "POST"
-        request.setValue("QuotaNook/1.5.1 (iOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("QuotaNook/2.0.0 (iOS)", forHTTPHeaderField: "User-Agent")
         if form {
             let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
             let body = fields.map { key, value in
@@ -190,7 +190,7 @@ struct CodexDevice {
         var request = URLRequest(url: Self.usage, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
         request.setValue("Bearer " + credentials.access, forHTTPHeaderField: "Authorization")
         request.setValue(credentials.account, forHTTPHeaderField: "ChatGPT-Account-Id")
-        request.setValue("QuotaNook/1.5.1 (iOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("QuotaNook/2.0.0 (iOS)", forHTTPHeaderField: "User-Agent")
         request.setValue("quotanook", forHTTPHeaderField: "originator")
         let (status, data) = try await send(request)
         if status == 401, let rotated {
