@@ -103,6 +103,12 @@ struct CodexBridge: Codable, Equatable {
 
 extension WalletStore {
     func refreshCodex() async {
+        async let local: Void = refreshDevice()
+        await refreshBridge()
+        await local
+    }
+
+    func refreshBridge() async {
         guard !codexBusy else { return }
         codexBusy = true
         defer { codexBusy = false }
@@ -115,13 +121,14 @@ extension WalletStore {
                 do {
                     let snapshot: CodexSnapshot = try await bridge.call("read", ["id": id.uuidString])
                     guard try CodexBridge.saved() == bridge else { return }
+                    guard !plans.contains(where: { $0.onDevice == true && $0.codexID == id }) else { throw CodexError.invalid }
                     let index = plans.firstIndex { $0.codexID == id }
                     let item = try snapshot.subscription(id: id, previous: index.map { plans[$0] }, now: Date())
                     if let index { plans[index] = item } else { plans.append(item) }
                 } catch { failed = true }
             }
             guard try CodexBridge.saved() == bridge else { return }
-            plans.removeAll { $0.codexID.map { !list.ids.contains($0) } ?? false }
+            plans.removeAll { $0.onDevice != true && ($0.codexID.map { !list.ids.contains($0) } ?? false) }
             unreadCodexIDs = list.ids.filter { id in !plans.contains { $0.codexID == id } }
             codexFailed = failed
         } catch { codexFailed = true }

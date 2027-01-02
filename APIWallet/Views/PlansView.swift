@@ -10,6 +10,9 @@ struct PlansView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if store.deviceFailed {
+                        Text("Codex sync failed. Check your connection or sign in again.").foregroundStyle(WalletColors.warning)
+                    }
                     if store.codexFailed {
                         Text("Sync failed. Check the companion and sign-in status.").foregroundStyle(WalletColors.warning)
                     }
@@ -72,7 +75,7 @@ struct PlansView: View {
 
     private var addButton: some View {
         Menu {
-            Button(AppLocalization.string(store.codexConnected ? "Manage Codex" : "Connect ChatGPT")) { connecting = true }
+            Button(AppLocalization.string((store.codexConnected || store.plans.contains { $0.onDevice == true }) ? "Manage Codex" : "Connect ChatGPT")) { connecting = true }
             Button("Manual quota") { editor = Subscription(billingEnabled: false) }
         } label: {
             Label("Add plan", systemImage: "plus")

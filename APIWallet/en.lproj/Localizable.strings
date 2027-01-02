@@ -728,3 +728,12 @@
 "Connect ChatGPT" = "Connect ChatGPT";
 "Synced · %@" = "Synced · %@";
 "Sign out unread session %@" = "Sign out unread session %@";
+"On this iPhone or iPad" = "On this iPhone or iPad";
+"Enter this code only on auth.openai.com. Never share it." = "Enter this code only on auth.openai.com. Never share it.";
+"Codex · Beta" = "Codex · Beta";
+"Uses the Codex device login. This grants a full Codex session stored in Keychain. Only plan and usage are queried." = "Uses the Codex device login. This grants a full Codex session stored in Keychain. Only plan and usage are queried.";
+"Optional computer companion" = "Optional computer companion";
+"Codex sync failed. Check your connection or sign in again." = "Codex sync failed. Check your connection or sign in again.";
+"Removed locally. Remote revocation could not be confirmed." = "Removed locally. Remote revocation could not be confirmed.";
+"Sign out failed. Retry." = "Sign out failed. Retry.";
+"Device login failed. Check device code access in ChatGPT security settings and retry." = "Device login failed. Check device code access in ChatGPT security settings and retry.";

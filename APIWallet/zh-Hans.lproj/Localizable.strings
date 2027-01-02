@@ -728,3 +728,12 @@
 "Connect ChatGPT" = "连接 ChatGPT";
 "Synced · %@" = "同步于 %@";
 "Sign out unread session %@" = "退出未能读取额度的会话 %@";
+"On this iPhone or iPad" = "本机登录";
+"Enter this code only on auth.openai.com. Never share it." = "仅在 auth.openai.com 输入此设备码，不要分享给其他人。";
+"Codex · Beta" = "Codex · 测试版";
+"Uses the Codex device login. This grants a full Codex session stored in Keychain. Only plan and usage are queried." = "通过 Codex 设备码登录，完整会话保存在本机钥匙串。应用仅读取套餐及额度。";
+"Optional computer companion" = "可选：连接自己的电脑";
+"Codex sync failed. Check your connection or sign in again." = "Codex 同步失败，请检查网络或重新登录。";
+"Removed locally. Remote revocation could not be confirmed." = "已清除本机登录，未能确认远程授权已撤销。";
+"Sign out failed. Retry." = "退出失败，请重试。";
+"Device login failed. Check device code access in ChatGPT security settings and retry." = "设备登录失败，请检查 ChatGPT 安全设置是否允许设备码登录后重试。";

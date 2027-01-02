@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct CodexView: View {
+struct CompanionView: View {
     @EnvironmentObject private var store: WalletStore
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
@@ -21,7 +21,7 @@ struct CodexView: View {
                 }
                 if let bridge {
                     Section {
-                        ForEach(store.plans.filter { $0.codexID != nil }) { plan in
+                        ForEach(store.plans.filter { $0.onDevice != true && $0.codexID != nil }) { plan in
                             HStack {
                                 Text(plan.displayName)
                                 Spacer()
@@ -37,7 +37,7 @@ struct CodexView: View {
                                 Text(AppLocalization.format("Sign out unread session %@", String(id.uuidString.prefix(8))))
                             }
                         }
-                        Button("Sync now") { run { await store.refreshCodex() } }
+                        Button("Sync now") { run { await store.refreshBridge() } }
                     } header: { Text(bridge.origin.host ?? "") }
                     if let login {
                         Section("Device login") {
@@ -68,7 +68,7 @@ struct CodexView: View {
                                     store.unreadCodexIDs = []
                                     store.codexConnected = false
                                     store.codexFailed = false
-                                    store.plans.removeAll { $0.codexID != nil }
+                                    store.plans.removeAll { $0.onDevice != true && $0.codexID != nil }
                                 }
                             }
                         } footer: { Text("Forgetting removes local data. Sign out first to end sessions on the computer.") }
@@ -86,7 +86,7 @@ struct CodexView: View {
                                 try client.save()
                                 secret = ""
                                 bridge = client
-                                await store.refreshCodex()
+                                await store.refreshBridge()
                             }
                         }
                     }
@@ -106,7 +106,7 @@ struct CodexView: View {
                     run {
                         let _: CodexBridge.Empty = try await client.call("logout", ["id": id.uuidString])
                         store.unreadCodexIDs.removeAll { $0 == id }
-                        store.plans.removeAll { $0.codexID == id }
+                        store.plans.removeAll { $0.onDevice != true && $0.codexID == id }
                     }
                 }
             } message: { Text($0.displayName) }
@@ -137,7 +137,7 @@ struct CodexView: View {
                 switch status.state {
                 case "pending": continue
                 case "ready":
-                    await store.refreshCodex()
+                    await store.refreshBridge()
                     return
                 case "mismatch":
                     message = "Workspace mismatch or unsupported plan. Nothing imported."
