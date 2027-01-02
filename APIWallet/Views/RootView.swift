@@ -26,7 +26,7 @@ struct RootView: View {
             }
             .tint(WalletColors.accent)
         }
-        .modifier(ExchangeHost())
+        .environment(\.fx, ProcessInfo.processInfo.arguments.contains("fx") ? try! ExchangeRates(data: Data(#"[{"date":"2027-01-02","base":"USD","quote":"CNY","rate":6.6648}]"#.utf8), target: "CNY") : .native)
         .preferredColorScheme(WalletThemeMode(rawValue: themeMode).map { $0 == .night ? ColorScheme.dark : .light })
         .onAppear {
             if WalletThemeMode(rawValue: themeMode) == nil {
@@ -34,19 +34,50 @@ struct RootView: View {
             }
         }
         .task {
-            _ = await store.refreshBalances()
-            if refreshPolicy.finishInitialRefresh() {
-                Task { await store.refreshBalances() }
+            let now = Date()
+            var router = ProviderAccount(name: "OpenRouter", baseURL: "https://openrouter.ai", keychainKey: "example2", monitoringEnabled: true, lastUpdated: now)
+            router.openRouterMetrics = OpenRouterMetrics(limit: 3, limitRemaining: 2.82, usageMonthly: 0.18)
+            router.budget = APIBudget(limit: 3, currency: "USD", useProvider: true, entered: 0, period: APIBudget.month(now))
+            let deep = ProviderAccount(name: "DeepSeek", baseURL: "https://api.deepseek.com", keychainKey: "example", balanceInfos: [
+                BalanceInfo(currency: "USD", totalBalance: 0, grantedBalance: 0, toppedUpBalance: 0),
+                BalanceInfo(currency: "CNY", totalBalance: 8.72, grantedBalance: 0, toppedUpBalance: 8.72)
+            ], monitoringEnabled: true, lastUpdated: now)
+            store.accounts = [deep, router]
+            var plus = Subscription()
+            plus.name = "Codex Plus · sample"
+            plus.codexID = UUID()
+            plus.codexUpdated = now
+            plus.billingEnabled = false
+            plus.space = .personal
+            plus.renewal = now.addingTimeInterval(172800)
+            plus.fiveHour = QuotaReading(percent: 100, reset: now.addingTimeInterval(7260))
+            plus.weekly = QuotaReading(percent: 56, reset: now.addingTimeInterval(273600))
+            var other = Subscription()
+            other.name = "Claude Pro"
+            other.billingEnabled = false
+            other.fiveHour = QuotaReading(percent: 14, reset: now.addingTimeInterval(1680))
+            other.weekly = QuotaReading(percent: 78, reset: now.addingTimeInterval(469800))
+            other.price = 200
+            other.annual = true
+            other.renewal = now.addingTimeInterval(86400 * 68)
+            var work = Subscription(name: "Codex Team · studio", space: .work, billingEnabled: false)
+            work.codexID = UUID()
+            work.codexUpdated = now
+            work.fiveHour = QuotaReading(percent: 81, reset: now.addingTimeInterval(12800))
+            work.weekly = QuotaReading(percent: 56, reset: now.addingTimeInterval(86400))
+            plus.fiveHour?.updatedAt = now
+            other.additional = [NamedQuota(name: "Opus", reading: QuotaReading(percent: 57))]
+            let args = ProcessInfo.processInfo.arguments
+            let home = args.contains("home") || args.contains("fx") || args.contains("empty")
+            store.plans = home ? [plus, work] : [plus, work, other]
+            if args.contains("empty") { store.plans = []; store.accounts = [] }
+            if args.contains("accounts") {
+                store.accounts.append(ProviderAccount(name: "DeepSeek", baseURL: "https://api.deepseek.com", keychainKey: "demo", monitoringEnabled: false))
             }
-        }
-        .onChange(of: scenePhase, initial: true) { _, newPhase in
-            if newPhase == .active { Task { await store.refreshCodex() } }
-            guard refreshPolicy.shouldRefresh(on: newPhase) else { return }
-            Task { await store.refreshBalances() }
+            store.selectedTab = home ? .home : args.contains("settings") ? .settings : args.contains("accounts") ? .accounts : .plans
         }
     }
 }
-
 enum WalletThemeMode: String, CaseIterable, Identifiable {
     case porcelain, night
     var id: String { rawValue }

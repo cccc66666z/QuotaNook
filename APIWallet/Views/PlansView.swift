@@ -82,6 +82,11 @@ struct PlansView: View {
             }
             .sheet(isPresented: $connecting) { CodexView() }
             .refreshable { await store.refreshCodex() }
+            .onAppear {
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("google") { editor = Subscription(name: "Google AI Pro", billingEnabled: false) }
+                if args.contains("claude") { editor = Subscription(name: "Claude Max 5x", billingEnabled: false) }
+            }
             .planEditor($editor)
         }
     }

@@ -1,0 +1,35 @@
+name: Simulator screenshots
+on:
+  push:
+    branches: [qa/screen20]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone SE|iPhone [0-9]+ mini/ && !m {m=$2} /iPhone [0-9]+ / && !d {d=$2} /iPhone/ && !f {f=$2} END {print m ? m : (d ? d : f)}')
+          xcrun simctl boot "$device" || true
+          xcodebuild -quiet -project APIWallet.xcodeproj -scheme APIWallet -destination "platform=iOS Simulator,id=$device" -derivedDataPath /tmp/build build CODE_SIGNING_ALLOWED=NO
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" /tmp/build/Build/Products/Debug-iphonesimulator/APIWallet.app
+          xcrun simctl status_bar "$device" override --time '9:41' --batteryState charged --batteryLevel 100 || true
+          mkdir captures
+          sleep 75
+          for lang in en zh-Hans; do
+            for page in home plans settings google claude fx; do
+              mode=light
+              skin=porcelain; case "$page" in plans|home|claude) mode=dark; skin=night;; esac
+              xcrun simctl ui "$device" appearance "$mode"
+              xcrun simctl launch --terminate-running-process "$device" com.cue.apiwallet "$page" -apiwallet.themeMode "$skin" -AppleLanguages "($lang)" -AppleLocale "${lang}_US"
+              sleep 6
+              xcrun simctl io "$device" screenshot "captures/$lang-$page.png"
+            done
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: simulator
+          path: captures/
