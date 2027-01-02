@@ -55,16 +55,13 @@ struct HomeView: View {
                             dashboardLinks(now: context.date)
                         }
                     }
-                    if store.accounts.isEmpty {
+                    if store.accounts.isEmpty && store.plans.isEmpty {
                         ContentUnavailableView {
                             Label("No API accounts yet", systemImage: "wallet.pass")
                         } description: {
                             Text("Add an API account for balances or use Plans for memberships.")
-                        } actions: {
-                            Button("Add Account") { showingAdd = true }.buttonStyle(.borderedProminent)
-                            Button("Plans") { store.selectedTab = .plans }
                         }
-                    } else {
+                    } else if !store.accounts.isEmpty {
                         SyncOverview(accounts: store.accounts, filter: $filter, search: $search)
                         refreshStatus
                         controls
@@ -81,8 +78,6 @@ struct HomeView: View {
                                 Task { await refresh(.account(account.id)) }
                             }
                         }
-                        Text("Only official data from enabled accounts is read; balances and usage are shown separately.")
-                            .font(.footnote).foregroundStyle(WalletColors.muted)
                     }
                 }
                 .padding(18)
@@ -99,23 +94,26 @@ struct HomeView: View {
     private func dashboardLinks(now: Date) -> some View {
         let alerts = store.accounts.filter { $0.hasBudgetWarning(at: now) }.count
         return VStack(spacing: 10) {
-            if let next = store.plans.min(by: { $0.renewal < $1.renewal }) {
-                let days = next.daysUntilRenewal(from: now)
-                Button { store.selectedTab = .plans } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "calendar.badge.clock")
-                            .foregroundStyle(days <= 7 ? WalletColors.warning : WalletColors.accent)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(AppLocalization.string(days < 0 ? "Review renewal" : "Next renewal"))
-                                .font(.caption).foregroundStyle(WalletColors.muted)
-                            Text(next.name).font(.headline).lineLimit(1)
-                        }
-                        Spacer()
-                        Text(next.renewal, style: .date).font(.subheadline)
-                        Image(systemName: "chevron.right").font(.caption)
+            ForEach(store.plans) { plan in
+                if let item = plan.priorityReading(at: now) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(plan.displayName).font(.headline)
+                        QuotaRow(window: item.window, reading: item.reading, now: now)
                     }
-                    .padding(14).background(WalletColors.panel, in: RoundedRectangle(cornerRadius: 18))
-                }.buttonStyle(.plain)
+                    .padding(14)
+                    .background(WalletColors.panel, in: RoundedRectangle(cornerRadius: 18))
+                } else {
+                    HStack {
+                        Text(plan.displayName).font(.headline)
+                        Spacer()
+                        if plan.tracksBilling {
+                            Text("Next renewal")
+                            Text(plan.renewal, style: .date)
+                        } else {
+                            Text("No quota recorded")
+                        }
+                    }.font(.caption)
+                }
             }
             if alerts > 0 {
                 Button {
@@ -329,7 +327,7 @@ private struct HomeAccountSnapshotCard: View {
                     HStack(spacing: 12) {
                         ProviderBadge(name: account.name, providerID: account.providerIconID, size: 44)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(account.name).font(.headline).foregroundStyle(WalletColors.primaryText)
+                            Text(account.displayName).font(.headline).foregroundStyle(WalletColors.primaryText)
                             Text(AppLocalization.string(status.rawValue))
                                 .font(.caption.bold()).foregroundStyle(tint)
                         }

@@ -284,6 +284,11 @@ struct ProviderAccount: Identifiable, Codable {
     var providerID: String?
     var name: String
     var baseURL: String
+    var space: AccountSpace?
+    var displayName: String {
+        providerIconID == "openai" || URL(string: baseURL)?.host?.lowercased() == "api.openai.com"
+            ? (space ?? .unassigned).labelled(name) : name
+    }
     var budget: APIBudget?
     var keychainKey: String
     var balanceInfos: [BalanceInfo]
@@ -429,7 +434,7 @@ struct ProviderAccount: Identifiable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case budget, id, providerID, name, baseURL, keychainKey, balanceInfos, balance
+        case space, budget, id, providerID, name, baseURL, keychainKey, balanceInfos, balance
         case isAvailableForRequests, monitoringEnabled, createdAt, lastUpdated, lastSyncError, balanceSnapshots
         case openRouterMetrics, siliconFlowMetrics, togetherUsageMetrics, fireworksAccountID, fireworksUsageMetrics, usageTrendSnapshots
     }
@@ -439,6 +444,7 @@ struct ProviderAccount: Identifiable, Codable {
         id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         name = try container.decode(String.self, forKey: .name)
         baseURL = try container.decode(String.self, forKey: .baseURL)
+        space = try container.decodeIfPresent(AccountSpace.self, forKey: .space)
         budget = try container.decodeIfPresent(APIBudget.self, forKey: .budget)
         keychainKey = try container.decode(String.self, forKey: .keychainKey)
         providerID = try container.decodeIfPresent(String.self, forKey: .providerID)
@@ -469,6 +475,7 @@ struct ProviderAccount: Identifiable, Codable {
         try container.encodeIfPresent(providerID, forKey: .providerID)
         try container.encode(name, forKey: .name)
         try container.encode(baseURL, forKey: .baseURL)
+        try container.encodeIfPresent(space, forKey: .space)
         try container.encodeIfPresent(budget, forKey: .budget)
         try container.encode(keychainKey, forKey: .keychainKey)
         try container.encode(balanceInfos, forKey: .balanceInfos)

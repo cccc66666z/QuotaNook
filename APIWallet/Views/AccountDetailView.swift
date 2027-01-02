@@ -50,7 +50,7 @@ struct AccountDetailView: View {
                 .background(WalletColors.background.ignoresSafeArea())
             }
         }
-        .navigationTitle(account?.name ?? AppLocalization.string("Account Details"))
+        .navigationTitle(account?.displayName ?? AppLocalization.string("Account Details"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }
@@ -77,7 +77,7 @@ struct HomeAccountCard: View {
                     HStack(spacing: 12) {
                         ProviderBadge(name: account.name, providerID: account.providerIconID, size: 42)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(account.name).font(.headline.weight(.semibold)).foregroundStyle(WalletColors.primaryText)
+                            Text(account.displayName).font(.headline.weight(.semibold)).foregroundStyle(WalletColors.primaryText)
                                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                             Text(account.baseURL).font(.caption).foregroundStyle(WalletColors.muted)
                                 .lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: true)

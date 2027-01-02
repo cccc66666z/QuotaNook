@@ -1,3 +1,4 @@
+import Security
 import XCTest
 @testable import APIWallet
 
@@ -110,5 +111,117 @@ final class DashboardLabelTests: XCTestCase {
         let locale = Locale(identifier: "en_US")
         XCTAssertEqual(budget.usageLabel(65, locale: locale), "81.2%")
         XCTAssertEqual(budget.usageLabel(79.99, locale: locale), "99.9%")
+    }
+}
+
+final class QuotaWindowTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1800000000)
+
+    func testExpiryIsIndependentAndDoesNotAssumeFullQuota() {
+        var plan = Subscription()
+        plan.fiveHour = QuotaReading(percent: 0, reset: now.addingTimeInterval(60))
+        plan.weekly = QuotaReading(percent: 42, reset: now.addingTimeInterval(7200))
+        XCTAssertEqual(plan.priorityReading(at: now)?.window, .fiveHour)
+        XCTAssertEqual(plan.fiveHour?.remaining(at: now), 0)
+        let after = now.addingTimeInterval(60)
+        XCTAssertNil(plan.fiveHour?.remaining(at: after))
+        XCTAssertEqual(plan.priorityReading(at: after)?.window, .weekly)
+        XCTAssertEqual(plan.weekly?.remaining(at: after), 42)
+        XCTAssertNil(plan.weekly?.remaining(at: now.addingTimeInterval(7200)))
+    }
+
+    func testExistingGenericReadingRetainsScopeAndBilling() throws {
+        var old = Subscription()
+        old.price = 20
+        old.remainingPercent = 37
+        old.reset = now
+        let data = try JSONEncoder().encode(old)
+        var restored = try JSONDecoder().decode(Subscription.self, from: data)
+        XCTAssertEqual(restored.readings.map(\.window), [.other])
+        XCTAssertTrue(restored.tracksBilling)
+        restored.fiveHour = QuotaReading(percent: 100)
+        restored.weekly = QuotaReading(percent: 77, reset: now)
+        let roundTrip = try JSONDecoder().decode(Subscription.self, from: JSONEncoder().encode(restored))
+        XCTAssertEqual(roundTrip, restored)
+        restored.billingEnabled = false
+        XCTAssertTrue(Subscription.monthlyTotals([restored]).isEmpty)
+    }
+
+    func testManualEntriesValidateAndAllowClearing() {
+        var draft = QuotaDraft(QuotaReading(percent: 12, reset: now))
+        XCTAssertTrue(draft.valid(at: now))
+        draft.text = "25"
+        XCTAssertFalse(draft.valid(at: now))
+        draft.reset = now.addingTimeInterval(60)
+        XCTAssertTrue(draft.valid(at: now))
+        for value in ["-1", "101", "3.5", "hello"] {
+            draft.text = value
+            XCTAssertFalse(draft.valid(at: now))
+        }
+        draft.text = ""
+        XCTAssertNil(draft.reading)
+        XCTAssertTrue(draft.valid(at: now))
+    }
+
+    func testCountdownRoundsUpUntilTheDeadline() {
+        var reading = QuotaReading(percent: 70)
+        XCTAssertNil(reading.countdown(at: now))
+        reading.reset = now.addingTimeInterval(1)
+        XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@m", "1"))
+        reading.reset = now.addingTimeInterval(18000)
+        XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@h %@m", "5", "0"))
+        reading.reset = now.addingTimeInterval(604800)
+        XCTAssertEqual(reading.countdown(at: now), AppLocalization.format("%@d %@h", "7", "0"))
+        XCTAssertNil(reading.countdown(at: now.addingTimeInterval(604800)))
+    }
+}
+
+final class WorkspaceIsolationTests: XCTestCase {
+    func testPersonalAndWorkKeepIndependentWindowsAndCosts() throws {
+        var personal = Subscription()
+        XCTAssertEqual(personal.group, .unassigned)
+        personal.space = .personal
+        personal.price = 20
+        personal.fiveHour = QuotaReading(percent: 35)
+        var work = Subscription()
+        work.space = .work
+        work.price = 30
+        work.weekly = QuotaReading(percent: 82)
+        let data = try JSONEncoder().encode([personal, work])
+        let saved = try JSONDecoder().decode([Subscription].self, from: data)
+        XCTAssertNotEqual(saved[0].id, saved[1].id)
+        XCTAssertNotEqual(saved[0].displayName, saved[1].displayName)
+        XCTAssertNil(saved[0].weekly)
+        XCTAssertNil(saved[1].fiveHour)
+        XCTAssertEqual(Subscription.monthlyTotals(saved.filter { $0.group == .personal }), ["USD": 20])
+        XCTAssertEqual(Subscription.monthlyTotals(saved.filter { $0.group == .work }), ["USD": 30])
+    }
+
+    @MainActor
+    func testCatalogNeverFallsBackToAnotherWorkspace() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let keys = KeychainStore.Operations(
+            add: { _ in errSecSuccess }, update: { _, _ in errSecSuccess },
+            delete: { _ in errSecSuccess }, read: { query, result in
+                guard query[kSecAttrAccount as String] as? String == "work" else { return errSecItemNotFound }
+                result.pointee = Data("fixture".utf8) as CFTypeRef
+                return errSecSuccess
+            })
+        let store = WalletStore(keychainOperations: keys, defaults: defaults)
+        let provider = try XCTUnwrap(ProviderTemplate.popular.first { $0.id == "openai" })
+        var personal = ProviderAccount(providerID: "openai", name: "OpenAI", baseURL: provider.baseURL,
+                                       keychainKey: "personal", monitoringEnabled: false)
+        personal.space = .personal
+        var work = ProviderAccount(providerID: "openai", name: "OpenAI", baseURL: provider.baseURL,
+                                   keychainKey: "work", monitoringEnabled: false)
+        work.space = .work
+        store.accounts = [work, personal]
+        XCTAssertNil(store.catalogAPIKey(for: provider))
+        XCTAssertNil(store.catalogAPIKey(for: provider, accountID: personal.id))
+        XCTAssertEqual(store.catalogAPIKey(for: provider, accountID: work.id), "fixture")
+        let restored = WalletStore(keychainOperations: keys, defaults: defaults)
+        XCTAssertEqual(restored.accounts.map(\.space), [.work, .personal])
     }
 }

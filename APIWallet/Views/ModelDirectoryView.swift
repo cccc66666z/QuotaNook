@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ModelDirectoryView: View {
     @EnvironmentObject private var store: WalletStore
     @AppStorage("apiwallet.defaultProviderID") private var defaultProviderID = "openrouter"
+    @State private var selectedAccountID: UUID?
     @State private var selectedProviderID = "openrouter"
     @State private var models: [ProviderModelRecord] = []
     @State private var searchText = ""
@@ -62,6 +63,14 @@ struct ModelDirectoryView: View {
                         }
                     }
 
+                    if selectedProviderID == "openai" && !store.openAICatalogAccounts.isEmpty {
+                        Picker("API account", selection: $selectedAccountID) {
+                            Text("Choose account").tag(nil as UUID?)
+                            ForEach(store.openAICatalogAccounts) { account in
+                                Text(account.displayName).tag(account.id as UUID?)
+                            }
+                        }.pickerStyle(.menu).disabled(isLoading)
+                    }
                     HStack(spacing: 9) {
                         Image(systemName: "magnifyingglass").foregroundStyle(WalletColors.muted)
                         TextField("Search model names, IDs, or descriptions", text: $searchText)
@@ -194,6 +203,11 @@ struct ModelDirectoryView: View {
                 showFreeOnly = false
             }
         }
+        .onChange(of: selectedAccountID) { _, _ in
+            models = []
+            errorMessage = nil
+            fetchedAt = nil
+        }
         .onChange(of: selectedProviderID) { _, newValue in
             models = []
             searchText = ""
@@ -270,7 +284,11 @@ struct ModelDirectoryView: View {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            let apiKey = store.catalogAPIKey(for: selectedProvider)
+            if selectedProviderID == "openai", !store.openAICatalogAccounts.isEmpty, selectedAccountID == nil {
+                errorMessage = AppLocalization.string("Choose account")
+                return
+            }
+            let apiKey = store.catalogAPIKey(for: selectedProvider, accountID: selectedProviderID == "openai" ? selectedAccountID : nil)
             let freshModels = try await ModelCatalogService.fetch(provider: selectedProvider, apiKey: apiKey)
             models = freshModels
             fetchedAt = Date()
