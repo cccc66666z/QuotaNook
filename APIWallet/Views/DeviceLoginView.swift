@@ -41,7 +41,11 @@ struct CodexView: View {
                             Text("Personal").tag("personal")
                             Text("Work").tag("work")
                         }.pickerStyle(.segmented)
-                        Button("Sign in with ChatGPT") { running = true }
+                        Button { running = true } label: {
+                            Label("Sign in with ChatGPT", systemImage: "arrow.up.right.circle.fill")
+                                .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                                .foregroundStyle(.white).background(TideSurface()).clipShape(Capsule())
+                        }.buttonStyle(.plain)
                     } header: { Text("Codex · Beta") } footer: {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Choose the same workspace at OpenAI. Repeat for each workspace.")
@@ -60,6 +64,7 @@ struct CodexView: View {
                     Text("Codex sync failed. Check your connection or sign in again.").foregroundStyle(WalletColors.warning)
                 }
             }
+            .scrollContentBackground(.hidden).background(WalletColors.background)
             .navigationTitle("Codex").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
             .sheet(isPresented: $companion) { CompanionView() }

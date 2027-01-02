@@ -737,3 +737,8 @@
 "Removed locally. Remote revocation could not be confirmed." = "Removed locally. Remote revocation could not be confirmed.";
 "Sign out failed. Retry." = "Sign out failed. Retry.";
 "Device login failed. Check device code access in ChatGPT security settings and retry." = "Device login failed. Check device code access in ChatGPT security settings and retry.";
+"Porcelain" = "Porcelain";
+"Starlight" = "Starlight";
+"API accounts" = "API accounts";
+"All plans" = "All plans";
+"Sync failed" = "Sync failed";

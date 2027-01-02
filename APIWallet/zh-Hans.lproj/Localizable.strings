@@ -737,3 +737,8 @@
 "Removed locally. Remote revocation could not be confirmed." = "已清除本机登录，未能确认远程授权已撤销。";
 "Sign out failed. Retry." = "退出失败，请重试。";
 "Device login failed. Check device code access in ChatGPT security settings and retry." = "设备登录失败，请检查 ChatGPT 安全设置是否允许设备码登录后重试。";
+"Porcelain" = "瓷白";
+"Starlight" = "星夜";
+"API accounts" = "API 账户";
+"All plans" = "全部";
+"Sync failed" = "同步失败";

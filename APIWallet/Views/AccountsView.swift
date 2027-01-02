@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct AccountsView: View {
     @EnvironmentObject private var store: WalletStore
+    @State private var query = ""
     @State private var showingAdd = false
     @State private var accountBeingEdited: ProviderAccount?
     @State private var accountPendingDelete: ProviderAccount?
@@ -35,11 +36,28 @@ struct AccountsView: View {
                     if store.accounts.isEmpty {
                         emptyState
                     } else {
-                        VStack(spacing: 10) {
-                            let groups = Dictionary(grouping: store.accounts, by: \.providerIconID)
+                        if store.accounts.count > 1 {
+                            HStack {
+                                Image(systemName: "magnifyingglass").foregroundStyle(WalletColors.muted)
+                                TextField("Search accounts or providers", text: $query).autocorrectionDisabled()
+                                if !query.isEmpty {
+                                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                                        .accessibilityLabel("Clear search")
+                                }
+                            }.padding(14).background(WalletColors.panel, in: RoundedRectangle(cornerRadius: 16))
+                        }
+                        VStack(spacing: 12) {
+                            let visible = store.accounts.filter {
+                                store.accounts.count == 1 || query.isEmpty || $0.displayName.localizedStandardContains(query)
+                                    || $0.providerIconID.localizedStandardContains(query)
+                            }
+                            if visible.isEmpty {
+                                Button("No matches · Clear filters") { query = "" }.frame(minHeight: 60)
+                            }
+                            let groups = Dictionary(grouping: visible, by: \.providerIconID)
                             ForEach(groups.keys.sorted(), id: \.self) { key in
                                 let accounts = groups[key] ?? []
-                                if accounts.count > 1 {
+                                if accounts.count > 1 && query.isEmpty {
                                     DisclosureGroup {
                                         accountRows(accounts)
                                     } label: {
@@ -61,6 +79,8 @@ struct AccountsView: View {
                 .padding(.top, 18)
                 .padding(.bottom, 24)
             }
+            .background(WalletColors.background.ignoresSafeArea())
+            .scrollDismissesKeyboard(.immediately)
             .navigationDestination(for: UUID.self) { accountID in
                 AccountDetailView(accountID: accountID)
             }
@@ -101,22 +121,10 @@ struct AccountsView: View {
     }
 
     private var pageHeader: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Accounts").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(WalletColors.primaryText)
-            }
-            Spacer()
-            Button { showingAdd = true } label: {
-                Label("Add", systemImage: "plus")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(WalletColors.background)
-                    .padding(.horizontal, 13).padding(.vertical, 10)
-                    .background(WalletColors.accent, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Add API account")
+        PageTitle(title: "Accounts") {
+            Button { showingAdd = true } label: { AddGlyph() }
+                .accessibilityLabel("Add API account")
         }
-        .padding(.vertical, 5)
     }
 
     private var emptyState: some View {
@@ -140,9 +148,7 @@ struct AccountsView: View {
                         .frame(width: 38, height: 38)
                         .background(WalletColors.panelLight, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Model Directory").font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.primaryText)
-                        Text("Browse official model catalogs, including Groq and Mistral AI.")
-                            .font(.system(size: 10)).foregroundStyle(WalletColors.muted).lineLimit(2)
+                        Text("Model Directory").font(.headline).foregroundStyle(WalletColors.primaryText)
                     }
                     Spacer(minLength: 4)
                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(WalletColors.muted)
@@ -222,18 +228,16 @@ private struct AccountListCard: View {
                         ProviderBadge(name: account.name, providerID: account.providerIconID, size: 38)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(account.displayName)
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.headline)
                                 .foregroundStyle(WalletColors.primaryText)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.78)
-                            Text(providerName)
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(WalletColors.muted)
-                                .lineLimit(1)
+                                .lineLimit(2)
+                            if account.name.caseInsensitiveCompare(providerName) != .orderedSame {
+                                Text(providerName).font(.caption).foregroundStyle(WalletColors.muted)
+                            }
                             HStack(spacing: 6) {
                                 Circle().fill(statusColor).frame(width: 6, height: 6)
                                 Text(AppLocalization.string(statusText))
-                                    .font(.system(size: 10, weight: .medium))
+                                    .font(.caption)
                                     .foregroundStyle(statusColor)
                                     .lineLimit(1)
                             }
@@ -253,8 +257,8 @@ private struct AccountListCard: View {
                     Button(role: .destructive, action: onDelete) { Label("Delete account and key", systemImage: "trash") }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(WalletColors.muted)
-                        .frame(width: 32, height: 32)
+                        .font(.headline).foregroundStyle(WalletColors.muted)
+                        .frame(width: 44, height: 44)
                         .background(WalletColors.panelLight, in: Circle())
                 }
                 .accessibilityLabel("Manage account")
