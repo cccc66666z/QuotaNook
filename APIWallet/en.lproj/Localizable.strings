@@ -742,3 +742,17 @@
 "API accounts" = "API accounts";
 "All plans" = "All plans";
 "Sync failed" = "Sync failed";
+"Request device code" = "Request device code";
+"Open browser" = "Open browser";
+"Confirm authorization" = "Confirm authorization";
+"Device code expired. Start again." = "Device code expired. Start again.";
+"Exchange authorization" = "Exchange authorization";
+"Verify account identity" = "Verify account identity";
+"Read Codex limits" = "Read Codex limits";
+"Decode quota response" = "Decode quota response";
+"Verify workspace and plan" = "Verify workspace and plan";
+"Access iOS Keychain" = "Access iOS Keychain";
+"After approval, switch back to QuotaNook. Keep this screen open." = "After approval, switch back to QuotaNook. Keep this screen open.";
+"Login incomplete" = "Login incomplete";
+"Check the signing profile and Keychain access." = "Check the signing profile and Keychain access.";
+"Authorization succeeded. No new usage was saved." = "Authorization succeeded. No new usage was saved.";
