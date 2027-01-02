@@ -17,7 +17,7 @@ struct CodexView: View {
             Form {
                 Section {
                     Text("Codex usage only. ChatGPT message limits are separate.")
-                    Link("Set up your companion", destination: URL(string: "https://github.com/cccc66666z/QuotaNook/tree/main/companion")!)
+                    Link("Set up your companion", destination: URL(string: "https://github.com/cccc66666z/QuotaNook/tree/c062d6e8e0db4336ed84631bf68174c1e2d55331/companion")!)
                 }
                 if let bridge {
                     Section {
@@ -26,6 +26,15 @@ struct CodexView: View {
                                 Text(plan.displayName)
                                 Spacer()
                                 Button("Sign out", role: .destructive) { removing = plan }
+                            }
+                        }
+                        ForEach(store.unreadCodexIDs, id: \.self) { id in
+                            Button(role: .destructive) {
+                                var placeholder = Subscription(name: "Codex · " + String(id.uuidString.prefix(8)))
+                                placeholder.codexID = id
+                                removing = placeholder
+                            } label: {
+                                Text(AppLocalization.format("Sign out unread session %@", String(id.uuidString.prefix(8))))
                             }
                         }
                         Button("Sync now") { run { await store.refreshCodex() } }
@@ -56,6 +65,7 @@ struct CodexView: View {
                                 run {
                                     try KeychainStore.delete(for: CodexBridge.key)
                                     self.bridge = nil
+                                    store.unreadCodexIDs = []
                                     store.codexConnected = false
                                     store.codexFailed = false
                                     store.plans.removeAll { $0.codexID != nil }
@@ -95,6 +105,7 @@ struct CodexView: View {
                     guard let id = plan.codexID, let client = bridge else { return }
                     run {
                         let _: CodexBridge.Empty = try await client.call("logout", ["id": id.uuidString])
+                        store.unreadCodexIDs.removeAll { $0 == id }
                         store.plans.removeAll { $0.codexID == id }
                     }
                 }

@@ -727,3 +727,4 @@
 "Manage Codex" = "管理 Codex";
 "Connect ChatGPT" = "连接 ChatGPT";
 "Synced · %@" = "同步于 %@";
+"Sign out unread session %@" = "退出未能读取额度的会话 %@";

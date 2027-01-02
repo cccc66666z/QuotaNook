@@ -122,6 +122,7 @@ extension WalletStore {
             }
             guard try CodexBridge.saved() == bridge else { return }
             plans.removeAll { $0.codexID.map { !list.ids.contains($0) } ?? false }
+            unreadCodexIDs = list.ids.filter { id in !plans.contains { $0.codexID == id } }
             codexFailed = failed
         } catch { codexFailed = true }
     }

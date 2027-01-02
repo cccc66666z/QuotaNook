@@ -38,6 +38,7 @@ final class WalletStore: ObservableObject {
         }
     }
 
+    @Published var unreadCodexIDs: [UUID] = []
     @Published var codexBusy = false
     @Published var codexFailed = false
     @Published var codexConnected = false
