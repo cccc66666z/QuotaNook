@@ -25,11 +25,24 @@ struct QuotaDraft {
         return QuotaReading(percent: enteringUsed ? 100 - number : number, reset: reset)
     }
 
+    func saved(at now: Date) -> QuotaReading? {
+        guard var value = reading else { return nil }
+        let unchanged = value.percent == original?.percent && value.reset == original?.reset
+        value.updatedAt = unchanged ? original?.updatedAt : now
+        return value
+    }
+
     func valid(at now: Date) -> Bool {
         if text.isEmpty { return true }
         guard let reading else { return false }
-        return reading == original || reset.map { $0 > now } ?? true
+        return (reading.percent == original?.percent && reading.reset == original?.reset) || reset.map { $0 > now } ?? true
     }
+}
+
+private struct NamedDraft: Identifiable {
+    var id = UUID()
+    var name = ""
+    var quota = QuotaDraft(nil)
 }
 
 struct PlanEditor: View {
@@ -39,6 +52,7 @@ struct PlanEditor: View {
     @State private var short: QuotaDraft
     @State private var weekly: QuotaDraft
     @State private var other: QuotaDraft
+    @State private var extra: [NamedDraft]
     @State private var confirmDelete = false
     @State private var showOther: Bool
     let existing: Bool
@@ -53,7 +67,10 @@ struct PlanEditor: View {
         _price = State(initialValue: plan.price.formatted(.number.grouping(.never)))
         _short = State(initialValue: QuotaDraft(plan.fiveHour))
         _weekly = State(initialValue: QuotaDraft(plan.weekly))
-        _other = State(initialValue: QuotaDraft(plan.remainingPercent.map { QuotaReading(percent: $0, reset: plan.reset) }))
+        _extra = State(initialValue: (plan.additional ?? []).map {
+            NamedDraft(id: $0.id, name: $0.name, quota: QuotaDraft($0.reading))
+        })
+        _other = State(initialValue: QuotaDraft(plan.remainingPercent.map { QuotaReading(percent: $0, reset: plan.reset, updatedAt: plan.legacyUpdatedAt) }))
         _showOther = State(initialValue: plan.remainingPercent != nil)
     }
 
@@ -67,8 +84,10 @@ struct PlanEditor: View {
         let now = Date()
         return !plan.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
             (!plan.isOpenAI || plan.space != nil) &&
-            (existing || plan.tracksBilling || [short, weekly, other].contains { $0.reading != nil }) &&
+            (existing || !extra.isEmpty || plan.tracksBilling || [short, weekly, other].contains { $0.reading != nil }) &&
             (!plan.tracksBilling || amount != nil) &&
+            extra.allSatisfy { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                $0.quota.reading != nil && $0.quota.valid(at: now) } &&
             [short, weekly, other].allSatisfy { $0.valid(at: now) }
     }
 
@@ -102,6 +121,7 @@ struct PlanEditor: View {
                             short.showUsed(used)
                             weekly.showUsed(used)
                             other.showUsed(used)
+                            for index in extra.indices { extra[index].quota.showUsed(used) }
                         }
                     )) {
                         Text("Remaining").tag(false)
@@ -111,9 +131,25 @@ struct PlanEditor: View {
                     QuotaField(window: .weekly, entry: $weekly)
                     if showOther {
                         QuotaField(window: .other, entry: $other)
-                    } else {
-                        Button("Add other quota") { showOther = true }
                     }
+                    ForEach($extra) { $item in
+                        VStack {
+                            HStack {
+                                TextField("Model or limit name", text: $item.name)
+                                Button(role: .destructive) {
+                                    let id = item.id
+                                    extra.removeAll { $0.id == id }
+                                } label: { Image(systemName: "minus.circle") }
+                                .buttonStyle(.borderless).accessibilityLabel("Delete")
+                            }
+                            QuotaField(window: .other, entry: $item.quota)
+                        }
+                    }
+                    Button {
+                        var draft = NamedDraft()
+                        draft.quota.showUsed(short.enteringUsed)
+                        extra.append(draft)
+                    } label: { Label("Add model limit", systemImage: "plus.circle") }
                 }
                 Section {
                     Toggle("Track billing", isOn: Binding(get: { plan.tracksBilling }, set: { plan.billingEnabled = $0 }))
@@ -162,10 +198,17 @@ struct PlanEditor: View {
         guard valid else { return }
         if plan.tracksBilling, let amount { plan.price = amount }
         plan.name = plan.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        plan.fiveHour = short.reading
-        plan.weekly = weekly.reading
-        plan.remainingPercent = other.reading?.percent
-        plan.reset = other.reading?.reset
+        let now = Date()
+        plan.fiveHour = short.saved(at: now)
+        plan.weekly = weekly.saved(at: now)
+        let legacy = other.saved(at: now)
+        plan.remainingPercent = legacy?.percent
+        plan.reset = legacy?.reset
+        plan.legacyUpdatedAt = legacy?.updatedAt
+        plan.additional = extra.compactMap { draft in
+            guard let value = draft.quota.saved(at: now) else { return nil }
+            return NamedQuota(id: draft.id, name: draft.name.trimmingCharacters(in: .whitespacesAndNewlines), reading: value)
+        }
         save(plan)
         dismiss()
     }
@@ -174,6 +217,9 @@ struct PlanEditor: View {
 private struct QuotaField: View {
     let window: QuotaWindow
     @Binding var entry: QuotaDraft
+    @State private var duration = false
+    @State private var hours = 2
+    @State private var minutes = 30
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -213,12 +259,38 @@ private struct QuotaField: View {
                         Text("Reset time passed").font(.caption).foregroundStyle(WalletColors.warning)
                     }
                 } else {
-                    Button("Set reset time") {
-                        entry.reset = Calendar.current.date(byAdding: .hour, value: 1, to: Date())
+                    HStack {
+                        Button("Set reset time") {
+                            entry.reset = Calendar.current.date(byAdding: .hour, value: 1, to: Date())
+                        }
+                        Spacer()
+                        Button("In…") { duration = true }
                     }.buttonStyle(.borderless)
                 }
             }
         }.padding(.vertical, 4)
+        .sheet(isPresented: $duration) {
+            NavigationStack {
+                HStack {
+                    Picker("Hours", selection: $hours) {
+                        ForEach(0...168, id: \.self) { Text(AppLocalization.format("%@ hr", String($0))) }
+                    }
+                    Picker("Minutes", selection: $minutes) {
+                        ForEach(0..<60, id: \.self) { Text(AppLocalization.format("%@ min", String($0))) }
+                    }
+                }.pickerStyle(.wheel)
+                .navigationTitle("Resets in").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { duration = false } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            entry.reset = Date().addingTimeInterval(Double(hours * 60 + minutes) * 60)
+                            duration = false
+                        }.disabled(hours + minutes == 0)
+                    }
+                }
+            }.presentationDetents([.medium, .large])
+        }
     }
 }
 

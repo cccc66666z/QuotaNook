@@ -18,6 +18,9 @@ struct Subscription: Identifiable, Codable, Equatable {
     var group: AccountSpace { space ?? (isOpenAI ? .unassigned : .other) }
     var displayName: String { group.labelled(name) }
     var billingEnabled: Bool?
+    var pinned: Bool?
+    var additional: [NamedQuota]?
+    var legacyUpdatedAt: Date?
     var fiveHour: QuotaReading?
     var weekly: QuotaReading?
     // Previous releases stored one unlabelled reading. Keep its original scope.
@@ -26,14 +29,39 @@ struct Subscription: Identifiable, Codable, Equatable {
 
     var tracksBilling: Bool { billingEnabled ?? true }
 
-    var readings: [(window: QuotaWindow, reading: QuotaReading)] {
-        var result: [(QuotaWindow, QuotaReading)] = []
-        if let fiveHour { result.append((.fiveHour, fiveHour)) }
-        if let weekly { result.append((.weekly, weekly)) }
+    var readings: [QuotaItem] {
+        var result: [QuotaItem] = []
+        if let fiveHour { result.append(QuotaItem(window: .fiveHour, reading: fiveHour)) }
+        if let weekly { result.append(QuotaItem(window: .weekly, reading: weekly)) }
         if let remainingPercent {
-            result.append((.other, QuotaReading(percent: remainingPercent, reset: reset)))
+            let value = QuotaReading(percent: remainingPercent, reset: reset, updatedAt: legacyUpdatedAt)
+            result.append(QuotaItem(window: .other, reading: value))
+        }
+        for entry in additional ?? [] {
+            result.append(QuotaItem(window: .other, reading: entry.reading, custom: entry))
         }
         return result
+    }
+
+    static func ordered(_ plans: [Self], by sort: PlanOrder, now: Date) -> [Self] {
+        plans.sorted { first, second in
+            if (first.pinned == true) != (second.pinned == true) { return first.pinned == true }
+            switch sort {
+            case .saved: return false
+            case .remaining:
+                return first.lowest(at: now) < second.lowest(at: now)
+            case .reset:
+                return first.nextReset(at: now) < second.nextReset(at: now)
+            }
+        }
+    }
+
+    private func lowest(at now: Date) -> Int {
+        readings.compactMap { $0.reading.remaining(at: now) }.min() ?? 101
+    }
+
+    private func nextReset(at now: Date) -> Date {
+        readings.compactMap { $0.reading.reset }.filter { $0 > now }.min() ?? .distantFuture
     }
 
     var monthlyPrice: Decimal { annual ? price / 12 : price }
@@ -69,9 +97,30 @@ enum QuotaWindow: String {
     case other = "Other quota"
 }
 
+enum PlanOrder: String, CaseIterable {
+    case saved = "Default order"
+    case remaining = "Lowest remaining"
+    case reset = "Next reset"
+}
+
+struct NamedQuota: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var name: String
+    var reading: QuotaReading
+}
+
+struct QuotaItem: Identifiable {
+    let window: QuotaWindow
+    let reading: QuotaReading
+    var custom: NamedQuota?
+    var id: String { custom?.id.uuidString ?? window.rawValue }
+    var title: String { custom?.name ?? AppLocalization.string(window.rawValue) }
+}
+
 struct QuotaReading: Codable, Equatable {
     var percent: Int
     var reset: Date?
+    var updatedAt: Date?
 
     func remaining(at date: Date) -> Int? {
         guard (0...100).contains(percent), reset.map({ $0 > date }) ?? true else { return nil }

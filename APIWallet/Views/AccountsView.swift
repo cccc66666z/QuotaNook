@@ -11,6 +11,22 @@ struct AccountsView: View {
     @State private var alertMessage: String?
     @State private var isShowingAlert = false
 
+    private func accountRows(_ accounts: [ProviderAccount]) -> some View {
+        ForEach(accounts) { account in
+            AccountListCard(
+                account: account,
+                hasKey: store.keyExists(for: account),
+                onCopy: { copyKey(for: account) },
+                onCopyBaseURL: { copyBaseURL(for: account) },
+                onEdit: { accountBeingEdited = account },
+                onDelete: {
+                    accountPendingDelete = account
+                    isShowingDeleteConfirmation = true
+                }
+            )
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
@@ -20,18 +36,20 @@ struct AccountsView: View {
                         emptyState
                     } else {
                         VStack(spacing: 10) {
-                            ForEach(store.accounts) { account in
-                                AccountListCard(
-                                    account: account,
-                                    hasKey: store.keyExists(for: account),
-                                    onCopy: { copyKey(for: account) },
-                                    onCopyBaseURL: { copyBaseURL(for: account) },
-                                    onEdit: { accountBeingEdited = account },
-                                    onDelete: {
-                                        accountPendingDelete = account
-                                        isShowingDeleteConfirmation = true
-                                    }
-                                )
+                            let groups = Dictionary(grouping: store.accounts, by: \.providerIconID)
+                            ForEach(groups.keys.sorted(), id: \.self) { key in
+                                let accounts = groups[key] ?? []
+                                if accounts.count > 1 {
+                                    DisclosureGroup {
+                                        accountRows(accounts)
+                                    } label: {
+                                        Text(ProviderTemplate.presets.first { $0.id == key }?.name ?? key)
+                                        Spacer()
+                                        Text(String(accounts.count)).monospacedDigit()
+                                    }.padding(.vertical, 6)
+                                } else {
+                                    accountRows(accounts)
+                                }
                             }
                         }
                     }

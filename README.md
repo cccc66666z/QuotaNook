@@ -1,4 +1,6 @@
-![QuotaNook](docs/assets/quota-nook.svg)
+<img src="APIWallet/Assets.xcassets/BrandMark.imageset/Q.png" width="84" alt="QuotaNook">
+
+# QuotaNook
 
 [![iOS CI](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml/badge.svg?branch=main)](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml)
 [![Release](https://img.shields.io/github/v/release/cccc66666z/QuotaNook)](https://github.com/cccc66666z/QuotaNook/releases/latest)
@@ -24,7 +26,7 @@ Home, balance outlook and settings on the iPhone simulator. The screenshots use 
 
 ## Highlights
 
-The following features are available in source builds after v0.9.0.
+Version 1.0 adds named model limits, relative reset times, manual update timestamps and pinned plans. Sort by remaining quota or next reset on the Plans tab.
 
 - **Subscription quotas** — Record remaining percentages and reset times for 5-hour, weekly or other limits. Home shows the 5-hour and weekly readings together. Tap a plan to enter used or remaining percentages. Expired readings stay unconfirmed until updated. Billing and renewals are optional.
 - **API budgets** — Open an account and select **Set monthly budget**. Enter cumulative spend manually or use the current OpenRouter key or Together organization reading in USD. Warnings start at 80% and 100%. Each UTC month needs a new reading. Budgets never block requests or change provider billing.

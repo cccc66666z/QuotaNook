@@ -34,6 +34,7 @@ enum OverviewFilter: String, CaseIterable {
 
 struct HomeView: View {
     @EnvironmentObject private var store: WalletStore
+    @AppStorage("quota.planOrder") private var order = PlanOrder.saved.rawValue
     @State private var search = ""
     @State private var filter = OverviewFilter.all
     @State private var editingPlan: Subscription?
@@ -87,7 +88,7 @@ struct HomeView: View {
             }
             .background(WalletColors.background.ignoresSafeArea())
             .scrollDismissesKeyboard(.immediately)
-            .refreshable { await refresh(.all) }
+            .refreshable { if store.monitoredAccountCount > 0 { await refresh(.all) } }
             .navigationDestination(for: UUID.self) { AccountDetailView(accountID: $0) }
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -96,13 +97,14 @@ struct HomeView: View {
     }
 
     private func dashboardLinks(now: Date) -> some View {
+        let plans = Subscription.ordered(store.plans, by: PlanOrder(rawValue: order) ?? .saved, now: now)
         let alerts = store.accounts.filter { $0.hasBudgetWarning(at: now) }.count
         return VStack(spacing: 10) {
             if !store.plans.isEmpty {
                 WalletCard {
                     VStack(alignment: .leading, spacing: 14) {
-                        ForEach(store.plans) { plan in
-                            if plan.id != store.plans.first?.id { Divider() }
+                        ForEach(plans) { plan in
+                            if plan.id != plans.first?.id { Divider() }
                             Button { editingPlan = plan } label: {
                                 HomePlanRow(plan: plan, now: now)
                                     .contentShape(Rectangle())
@@ -130,6 +132,7 @@ struct HomeView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
+            BrandMark()
             Text("QuotaNook").font(.system(.title, design: .rounded, weight: .bold))
                 .foregroundStyle(WalletColors.primaryText)
             Spacer()

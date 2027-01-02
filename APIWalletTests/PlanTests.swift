@@ -243,3 +243,35 @@ final class WorkspaceIsolationTests: XCTestCase {
         XCTAssertEqual(restored.accounts.map(\.space), [.work, .personal])
     }
 }
+
+extension PlanTests {
+    func testManualUpdateOnlyStampsChangedReading() {
+        let now = Date()
+        let old = now.addingTimeInterval(-500)
+        var draft = QuotaDraft(QuotaReading(percent: 60, updatedAt: old))
+        draft.showUsed(true)
+        XCTAssertEqual(draft.saved(at: now)?.updatedAt, old)
+        draft.text = "75"
+        XCTAssertEqual(draft.saved(at: now), QuotaReading(percent: 25, updatedAt: now))
+    }
+
+    func testNamedQuotaRoundTripAndOrdering() throws {
+        let now = Date()
+        var work = Subscription()
+        work.space = .work
+        work.additional = [
+            NamedQuota(name: "A", reading: QuotaReading(percent: 1, reset: now)),
+            NamedQuota(name: "B", reading: QuotaReading(percent: 45, reset: now.addingTimeInterval(10)))
+        ]
+        let copy = try JSONDecoder().decode(Subscription.self, from: JSONEncoder().encode(work))
+        XCTAssertEqual(copy, work)
+        XCTAssertEqual(Set(copy.readings.map(\.id)).count, 2)
+        var personal = Subscription()
+        personal.space = .personal
+        personal.weekly = QuotaReading(percent: 20, reset: now.addingTimeInterval(30))
+        XCTAssertEqual(Subscription.ordered([work, personal], by: .remaining, now: now).first, personal)
+        XCTAssertEqual(Subscription.ordered([personal, work], by: .reset, now: now).first, work)
+        work.pinned = true
+        XCTAssertEqual(Subscription.ordered([personal, work], by: .remaining, now: now).first, work)
+    }
+}

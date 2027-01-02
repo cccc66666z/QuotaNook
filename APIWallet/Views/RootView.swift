@@ -24,9 +24,10 @@ struct RootView: View {
                     .tabItem { Label(AppLocalization.string(AppTab.settings.titleKey), systemImage: AppTab.settings.symbol) }
                     .tag(AppTab.settings)
             }
+            .id(themeMode)
             .tint(WalletColors.accent)
         }
-        .preferredColorScheme(themeMode == WalletThemeMode.system.rawValue ? nil : .dark)
+        .preferredColorScheme(themeMode == WalletThemeMode.system.rawValue ? nil : (themeMode == "daylight" ? .light : .dark))
         .task {
             _ = await store.refreshBalances()
             if refreshPolicy.finishInitialRefresh() {
@@ -41,6 +42,7 @@ struct RootView: View {
 }
 enum WalletThemeMode: String, CaseIterable, Identifiable {
     case system
+    case daylight
     case forest
     case midnight
 
@@ -49,6 +51,7 @@ enum WalletThemeMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .system: return AppLocalization.string("System")
+        case .daylight: return AppLocalization.string("Daylight")
         case .forest: return AppLocalization.string("Dark · Forest")
         case .midnight: return AppLocalization.string("Dark · Midnight Blue")
         }
@@ -60,131 +63,41 @@ enum WalletColors {
         WalletThemeMode(rawValue: UserDefaults.standard.string(forKey: "apiwallet.themeMode") ?? WalletThemeMode.system.rawValue) ?? .system
     }
 
-    private static func adaptive(light: UIColor, dark: UIColor, forest: UIColor, midnight: UIColor) -> Color {
-        Color(uiColor: UIColor { traits in
-            switch mode {
-            case .system: return traits.userInterfaceStyle == .dark ? dark : light
-            case .forest: return forest
-            case .midnight: return midnight
+    private static func palette(_ light: Int, _ dark: Int, _ forest: Int, _ midnight: Int) -> Color {
+        let selected = mode
+        return Color(UIColor { traits in
+            let rgb: Int
+            switch selected {
+            case .system: rgb = traits.userInterfaceStyle == .dark ? dark : light
+            case .forest: rgb = forest
+            case .midnight: rgb = midnight
+            case .daylight: rgb = light
             }
+            return UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
         })
     }
 
-    static var background: Color {
-        adaptive(
-            light: UIColor(red: 0.9608, green: 0.9686, blue: 0.9647, alpha: 1),
-            dark: UIColor(red: 0.0667, green: 0.0980, blue: 0.1059, alpha: 1),
-            forest: UIColor(red: 0.0588, green: 0.1059, blue: 0.0941, alpha: 1),
-            midnight: UIColor(red: 0.0667, green: 0.0941, blue: 0.1647, alpha: 1)
-        )
-    }
+    static var background: Color { palette(0xEFF5FA, 0x091321, 0x091C19, 0x070F28) }
+    static var panel: Color { palette(0xFFFFFF, 0x121F32, 0x102D28, 0x121F40) }
+    static var panelLight: Color { palette(0xE3EEF7, 0x1C3049, 0x1B4037, 0x20325C) }
+    static var stroke: Color { palette(0xDAE6EF, 0x243952, 0x265047, 0x2C406F) }
+    static var accent: Color { palette(0x00766C, 0x40EBCE, 0x67EBAD, 0x55EADC) }
+    static var muted: Color { palette(0x51657A, 0xA3BAD1, 0xA3C7BD, 0xA9BEE1) }
+    static var mint: Color { palette(0x008064, 0x63EBBA, 0x84ECC1, 0x68EBE2) }
+    static var warning: Color { palette(0xB34A14, 0xFFB36E, 0xFFC179, 0xFFB484) }
+    static var blue: Color { palette(0x285BD0, 0x80AFFF, 0x84CCFF, 0x95AFFF) }
+    static var purple: Color { palette(0x7540BB, 0xC8A0FF, 0xCCA5FF, 0xC5ADFF) }
+    static var cyan: Color { palette(0x046E90, 0x65DCFF, 0x63E8EE, 0x78DCFF) }
+    static var primaryText: Color { palette(0x102441, 0xEFF8FF, 0xEAFFF8, 0xF3F6FF) }
+    static var glassHighlight: Color { palette(0xFFFFFF, 0x273B53, 0x285047, 0x2A426E) }
+}
 
-    static var panel: Color {
-        adaptive(
-            light: UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 1),
-            dark: UIColor(red: 0.1176, green: 0.1569, blue: 0.1608, alpha: 1),
-            forest: UIColor(red: 0.0980, green: 0.1529, blue: 0.1333, alpha: 1),
-            midnight: UIColor(red: 0.1098, green: 0.1412, blue: 0.2196, alpha: 1)
-        )
-    }
-
-    static var panelLight: Color {
-        adaptive(
-            light: UIColor(red: 0.9137, green: 0.9412, blue: 0.9333, alpha: 1),
-            dark: UIColor(red: 0.1608, green: 0.2078, blue: 0.2157, alpha: 1),
-            forest: UIColor(red: 0.1373, green: 0.2196, blue: 0.1882, alpha: 1),
-            midnight: UIColor(red: 0.1647, green: 0.2078, blue: 0.3137, alpha: 1)
-        )
-    }
-
-    static var stroke: Color {
-        adaptive(
-            light: UIColor(red: 0.7843, green: 0.8353, blue: 0.8196, alpha: 1),
-            dark: UIColor(red: 0.2510, green: 0.3137, blue: 0.3294, alpha: 1),
-            forest: UIColor(red: 0.2275, green: 0.3333, blue: 0.2902, alpha: 1),
-            midnight: UIColor(red: 0.2627, green: 0.3216, blue: 0.4510, alpha: 1)
-        )
-    }
-
-    static var accent: Color {
-        adaptive(
-            light: UIColor(red: 0.1765, green: 0.4353, blue: 0.3922, alpha: 1),
-            dark: UIColor(red: 0.5098, green: 0.7882, blue: 0.7216, alpha: 1),
-            forest: UIColor(red: 0.5373, green: 0.7843, blue: 0.6588, alpha: 1),
-            midnight: UIColor(red: 0.6157, green: 0.7216, blue: 0.9412, alpha: 1)
-        )
-    }
-
-    static var muted: Color {
-        adaptive(
-            light: UIColor(red: 0.3176, green: 0.3765, blue: 0.3608, alpha: 1),
-            dark: UIColor(red: 0.6784, green: 0.7294, blue: 0.7216, alpha: 1),
-            forest: UIColor(red: 0.6941, green: 0.7529, blue: 0.7059, alpha: 1),
-            midnight: UIColor(red: 0.7176, green: 0.7647, blue: 0.8510, alpha: 1)
-        )
-    }
-
-    static var mint: Color {
-        adaptive(
-            light: UIColor(red: 0.1765, green: 0.4706, blue: 0.3294, alpha: 1),
-            dark: UIColor(red: 0.4471, green: 0.7882, blue: 0.6039, alpha: 1),
-            forest: UIColor(red: 0.5020, green: 0.8039, blue: 0.6275, alpha: 1),
-            midnight: UIColor(red: 0.4667, green: 0.8078, blue: 0.7176, alpha: 1)
-        )
-    }
-
-    static var warning: Color {
-        adaptive(
-            light: UIColor(red: 0.6510, green: 0.3255, blue: 0.1373, alpha: 1),
-            dark: UIColor(red: 0.9216, green: 0.6941, blue: 0.4824, alpha: 1),
-            forest: UIColor(red: 0.9098, green: 0.6980, blue: 0.4941, alpha: 1),
-            midnight: UIColor(red: 0.9216, green: 0.7137, blue: 0.5529, alpha: 1)
-        )
-    }
-
-    static var blue: Color {
-        adaptive(
-            light: UIColor(red: 0.1922, green: 0.3725, blue: 0.6118, alpha: 1),
-            dark: UIColor(red: 0.6078, green: 0.7490, blue: 0.9608, alpha: 1),
-            forest: UIColor(red: 0.5882, green: 0.7255, blue: 0.8863, alpha: 1),
-            midnight: UIColor(red: 0.6510, green: 0.7647, blue: 0.9843, alpha: 1)
-        )
-    }
-
-    static var purple: Color {
-        adaptive(
-            light: UIColor(red: 0.4039, green: 0.3098, blue: 0.6471, alpha: 1),
-            dark: UIColor(red: 0.7647, green: 0.6510, blue: 0.9490, alpha: 1),
-            forest: UIColor(red: 0.7490, green: 0.6549, blue: 0.8588, alpha: 1),
-            midnight: UIColor(red: 0.7529, green: 0.6745, blue: 0.9686, alpha: 1)
-        )
-    }
-
-    static var cyan: Color {
-        adaptive(
-            light: UIColor(red: 0.1412, green: 0.4706, blue: 0.5294, alpha: 1),
-            dark: UIColor(red: 0.5333, green: 0.8235, blue: 0.8745, alpha: 1),
-            forest: UIColor(red: 0.5020, green: 0.8157, blue: 0.7529, alpha: 1),
-            midnight: UIColor(red: 0.5176, green: 0.8275, blue: 0.9020, alpha: 1)
-        )
-    }
-
-    static var primaryText: Color {
-        adaptive(
-            light: UIColor(red: 0.1098, green: 0.1569, blue: 0.1451, alpha: 1),
-            dark: UIColor(red: 0.9490, green: 0.9647, blue: 0.9569, alpha: 1),
-            forest: UIColor(red: 0.9451, green: 0.9647, blue: 0.9490, alpha: 1),
-            midnight: UIColor(red: 0.9412, green: 0.9529, blue: 0.9843, alpha: 1)
-        )
-    }
-
-    static var glassHighlight: Color {
-        adaptive(
-            light: UIColor.white.withAlphaComponent(0.52),
-            dark: UIColor.white.withAlphaComponent(0.10),
-            forest: UIColor(red: 0.55, green: 0.82, blue: 0.67, alpha: 0.14),
-            midnight: UIColor(red: 0.56, green: 0.68, blue: 0.94, alpha: 0.15)
-        )
+struct BrandMark: View {
+    var body: some View {
+        Image("BrandMark").resizable().frame(width: 42, height: 42)
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 
@@ -195,26 +108,9 @@ private struct WalletGlassSurfaceStyle: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
-            .background {
-                shape.fill(.ultraThinMaterial)
-                    .overlay {
-                        shape.fill(
-                            LinearGradient(
-                                colors: [WalletColors.glassHighlight, WalletColors.accent.opacity(0.05), WalletColors.panel.opacity(tintOpacity)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    }
-            }
-            .overlay(shape.stroke(
-                LinearGradient(
-                    colors: [WalletColors.glassHighlight, WalletColors.stroke.opacity(0.78)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1
-            ))
+            .background(shape.fill(WalletColors.panel)
+                .shadow(color: Color.black.opacity(0.045 * tintOpacity), radius: 9, y: 4))
+            .overlay(shape.strokeBorder(WalletColors.stroke, lineWidth: 0.7))
     }
 }
 
