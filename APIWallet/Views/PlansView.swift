@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PlansView: View {
     @EnvironmentObject private var store: WalletStore
+    @AppStorage("quota.planOrder") private var order = PlanOrder.saved.rawValue
     @State private var editor: Subscription?
 
     var body: some View {
@@ -19,7 +20,7 @@ struct PlansView: View {
                     } else {
                         TimelineView(.everyMinute) { context in
                             VStack(spacing: 14) {
-                                ForEach(store.plans) { plan in
+                                ForEach(Subscription.ordered(store.plans, by: PlanOrder(rawValue: order) ?? .saved, now: context.date)) { plan in
                                     PlanQuotaCard(plan: plan, now: context.date) { editor = plan }
                                 }
                             }
@@ -48,6 +49,15 @@ struct PlansView: View {
             .navigationTitle("Plans")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if store.plans.count > 1 {
+                    Menu {
+                        Picker("Sort plans", selection: $order) {
+                            ForEach(PlanOrder.allCases, id: \.rawValue) { option in
+                                Text(AppLocalization.string(option.rawValue)).tag(option.rawValue)
+                            }
+                        }
+                    } label: { Label("Sort plans", systemImage: "arrow.up.arrow.down") }
+                }
                 if !store.plans.isEmpty { addButton }
             }
             .planEditor($editor)
@@ -64,6 +74,7 @@ struct PlansView: View {
 private struct PlanQuotaCard: View {
     let plan: Subscription
     let now: Date
+    @EnvironmentObject private var store: WalletStore
     let edit: () -> Void
 
     var body: some View {
@@ -80,6 +91,13 @@ private struct PlanQuotaCard: View {
                         }
                     }
                     Spacer()
+                    Button {
+                        guard let index = store.plans.firstIndex(where: { $0.id == plan.id }) else { return }
+                        store.plans[index].pinned = plan.pinned != true
+                    } label: {
+                        Image(systemName: plan.pinned == true ? "pin.fill" : "pin")
+                            .frame(width: 44, height: 44)
+                    }.accessibilityLabel(Text(AppLocalization.string(plan.pinned == true ? "Unpin" : "Pin")))
                     Button(action: edit) {
                         Image(systemName: "pencil").font(.headline)
                             .frame(width: 44, height: 44)
@@ -89,8 +107,8 @@ private struct PlanQuotaCard: View {
                 if plan.readings.isEmpty {
                     Text("No quota recorded").font(.subheadline).foregroundStyle(WalletColors.muted)
                 }
-                ForEach(plan.readings, id: \.window) { item in
-                    QuotaRow(window: item.window, reading: item.reading, now: now)
+                ForEach(plan.readings) { item in
+                    QuotaRow(title: item.title, window: item.window, reading: item.reading, now: now)
                 }
                 if plan.tracksBilling {
                     Divider()
@@ -119,6 +137,7 @@ private struct PlanQuotaCard: View {
 }
 
 private struct QuotaRow: View {
+    let title: String
     let window: QuotaWindow
     let reading: QuotaReading
     let now: Date
@@ -126,40 +145,40 @@ private struct QuotaRow: View {
     var body: some View {
         let percent = reading.remaining(at: now)
         let tint = window.tint(remaining: percent)
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Label(AppLocalization.string(window.rawValue),
-                      systemImage: window == .weekly ? "calendar" : "clock")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                if let percent {
-                    Text(AppLocalization.format("Remaining: %@%%", String(percent)))
-                        .font(.system(.headline, design: .rounded)).monospacedDigit().foregroundStyle(tint)
-                } else {
-                    Text("Update reading").font(.subheadline).foregroundStyle(WalletColors.warning)
+        HStack(spacing: 16) {
+            ZStack {
+                Circle().stroke(tint.opacity(0.14), lineWidth: 6)
+                Circle().trim(from: 0, to: CGFloat(percent ?? 0) / 100)
+                    .stroke(tint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text(percent.map { String($0) + "%" } ?? "—")
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).padding(5)
+            }.frame(width: 60, height: 60).foregroundStyle(tint)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(title).font(.headline)
+                    Spacer(minLength: 0)
+                    if percent != nil { Text("Remaining").font(.caption).foregroundStyle(tint) }
                 }
-            }
-            if let percent {
-                ProgressView(value: Double(percent), total: 100).tint(tint)
-                if let countdown = reading.countdown(at: now), let reset = reading.reset {
-                    ViewThatFits {
-                        HStack {
-                            Text(AppLocalization.format("Resets in %@", countdown))
-                            Spacer()
-                            Text(reset.formatted(.dateTime.month().day().hour().minute()))
-                        }
-                        VStack(alignment: .leading) {
-                            Text(AppLocalization.format("Resets in %@", countdown))
-                            Text(reset.formatted(.dateTime.month().day().hour().minute()))
-                        }
-                    }.font(.caption.monospacedDigit()).foregroundStyle(WalletColors.muted)
+                if percent == nil {
+                    Text("Update reading").foregroundStyle(WalletColors.warning)
+                } else if let countdown = reading.countdown(at: now) {
+                    Text(AppLocalization.format("Resets in %@", countdown)).monospacedDigit()
                 } else {
-                    Text("No reset time").font(.caption).foregroundStyle(WalletColors.muted)
+                    Text("No reset time")
                 }
-            } else if let reset = reading.reset {
-                Text(AppLocalization.format("Reset at %@", reset.formatted(.dateTime.month().day().hour().minute())))
-                    .font(.caption).foregroundStyle(WalletColors.muted)
-            }
+                if let reset = reading.reset {
+                    Text(AppLocalization.format("Reset at %@", reset.formatted(.dateTime.month().day().hour().minute())))
+                        .font(.caption).foregroundStyle(WalletColors.muted)
+                }
+                if let date = reading.updatedAt {
+                    Text(AppLocalization.format("Manual · %@", date.formatted(.dateTime.month().day().hour().minute())))
+                        .font(.caption).foregroundStyle(WalletColors.muted)
+                } else {
+                    Text("Manual").font(.caption).foregroundStyle(WalletColors.muted)
+                }
+            }.font(.subheadline)
         }.accessibilityElement(children: .combine)
     }
 }
@@ -190,6 +209,7 @@ struct HomePlanRow: View {
                         .background(WalletColors.panelLight, in: Capsule())
                 }
                 Spacer(minLength: 0)
+                if plan.pinned == true { Image(systemName: "pin.fill").foregroundStyle(WalletColors.accent) }
                 Image(systemName: "pencil").foregroundStyle(WalletColors.muted)
             }
             if plan.readings.isEmpty {
@@ -200,20 +220,20 @@ struct HomePlanRow: View {
                 let stack = typeSize.isAccessibilitySize || plan.readings.count > 2
                     ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 20))
                 stack {
-                    ForEach(plan.readings, id: \.window) { item in
-                        meter(item.window, item.reading)
+                    ForEach(plan.readings) { item in
+                        meter(item.title, item.window, item.reading)
                     }
                 }
             }
         }
     }
 
-    private func meter(_ window: QuotaWindow, _ reading: QuotaReading) -> some View {
+    private func meter(_ title: String, _ window: QuotaWindow, _ reading: QuotaReading) -> some View {
         let percent = reading.remaining(at: now)
         let tint = window.tint(remaining: percent)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 4) {
-                Text(AppLocalization.string(window.rawValue)).font(.caption.bold())
+                Text(title).font(.caption.bold())
                 Spacer(minLength: 0)
                 if let percent {
                     Text(AppLocalization.format("%@%% left", String(percent)))

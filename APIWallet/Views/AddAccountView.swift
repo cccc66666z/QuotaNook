@@ -8,6 +8,7 @@ struct AddAccountView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("apiwallet.defaultProviderID") private var defaultProviderID = "openrouter"
 
+    @State private var initialized = false
     @State private var space: AccountSpace?
     @State private var selectedID: String
     @State private var name: String
@@ -50,8 +51,10 @@ struct AddAccountView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(alignment: .leading, spacing: 7) {
-                            Text(AppLocalization.string(accountToEdit == nil ? "Add a frequently used API to QuotaNook" : "Edit account connection details"))
-                                .font(.system(size: 21, weight: .bold)).foregroundStyle(WalletColors.primaryText)
+                            HStack {
+                                ProviderBadge(name: selectedTemplate?.name ?? name, providerID: selectedID, size: 36)
+                                Text(selectedTemplate?.name ?? AppLocalization.string("Custom endpoint")).font(.title2.bold())
+                            }
                             Text(AppLocalization.string(accountToEdit == nil
                                  ? "Your key stays on this device. When live data is enabled, only the provider’s official read-only endpoints will be requested."
                                  : "For the same provider, leaving API Key blank keeps the existing key; when switching providers, leaving it blank deletes the old key to prevent accidental cross-provider use."))
@@ -75,6 +78,11 @@ struct AddAccountView: View {
                                 }
                                 .tint(WalletColors.accent)
                                 .onChange(of: selectedID) { _, newValue in
+                                    apiKey = ""
+                                    removeExistingKey = false
+                                    fireworksAccountID = ""
+                                    space = accountToEdit?.space
+                                    errorMessage = nil
                                     applyTemplate(newValue)
                                 }
                                 Divider().overlay(WalletColors.stroke)
@@ -201,7 +209,10 @@ struct AddAccountView: View {
                 }
             }
             .onAppear {
-                if accountToEdit == nil { applyTemplate(defaultProviderID) }
+                guard !initialized, accountToEdit == nil else { return }
+                initialized = true
+                selectedID = ProviderTemplate.presets.contains { $0.id == defaultProviderID } ? defaultProviderID : "openrouter"
+                applyTemplate(selectedID)
             }
             .alert("Copied", isPresented: Binding(get: { copyMessage != nil }, set: { if !$0 { copyMessage = nil } })) {
                 Button("OK", role: .cancel) { copyMessage = nil }

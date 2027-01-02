@@ -1,4 +1,6 @@
-![QuotaNook](../assets/quota-nook.svg)
+<img src="../../APIWallet/Assets.xcassets/BrandMark.imageset/Q.png" width="84" alt="QuotaNook">
+
+# QuotaNook
 
 [![iOS CI](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml/badge.svg?branch=main)](https://github.com/cccc66666z/QuotaNook/actions/workflows/ios-tests.yml)
 [![Release](https://img.shields.io/github/v/release/cccc66666z/QuotaNook)](https://github.com/cccc66666z/QuotaNook/releases/latest)
@@ -24,7 +26,7 @@
 
 ## 主要功能
 
-以下两项功能可通过 v0.9.0 之后的源码构建体验。
+1.0 支持按模型记录额度、输入重置倒计时、查看手动更新时间和置顶套餐。在套餐页可按剩余额度或下次重置时间排序。
 
 - **订阅额度**　在“套餐”中分开记录 5 小时、每周及其他额度的剩余百分比和重置时间。首页并列显示 5 小时和每周的余量与倒计时。点按套餐可选择录入已用或剩余百分比。过期读数标记为待更新，费用和续费日可选。
 - **API 预算**　进入账户详情，选择“设置月预算”。可手动填写本月累计支出，或使用 OpenRouter 密钥、Together 组织的当月美元读数。达到 80% 和 100% 时在应用内提示。每个 UTC 自然月需要新的读数，预算不会阻止请求或更改实际账单。
