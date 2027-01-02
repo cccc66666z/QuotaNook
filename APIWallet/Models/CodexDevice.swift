@@ -1,5 +1,43 @@
 import Foundation
 
+enum LoginStage: String, Error {
+    case code = "Request device code"
+    case browser = "Open browser"
+    case poll = "Confirm authorization"
+    case expired = "Device code expired. Start again."
+    case exchange = "Exchange authorization"
+    case identity = "Verify account identity"
+    case limits = "Read Codex limits"
+    case format = "Decode quota response"
+    case workspace = "Verify workspace and plan"
+    case storage = "Access iOS Keychain"
+}
+
+struct LoginIssue: Error {
+    let stage: LoginStage
+    let status: Int?
+    let network: Int?
+
+    init(_ stage: LoginStage, status: Int? = nil, network: Int? = nil) {
+        self.stage = stage
+        self.status = status
+        self.network = network
+    }
+
+    var display: String {
+        let title = AppLocalization.string(stage.rawValue)
+        if let status { return title + " · HTTP " + String(status) }
+        if let network { return title + " · URL " + String(network) }
+        return title
+    }
+
+    static func retryPolling(_ code: URLError.Code) -> Bool {
+        [.networkConnectionLost, .notConnectedToInternet, .timedOut, .cannotFindHost,
+         .cannotConnectToHost, .dnsLookupFailed].contains(code)
+    }
+}
+
+
 // Codex device protocol, see openai/codex, codex-rs/login/src/device_code_auth.rs.
 // These are fixed origins. A companion cannot provide a URL, device grant or token here.
 struct CodexDevice {
@@ -38,8 +76,20 @@ struct CodexDevice {
     }
 
     private func send(_ request: URLRequest) async throws -> (Int, Data) {
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, data.count <= 524288 else { throw CodexError.invalid }
+        let stage: LoginStage
+        switch request.url?.lastPathComponent {
+        case "usercode": stage = .code
+        case "usage": stage = .limits
+        default: stage = request.url?.path.contains("deviceauth") == true ? .poll : .exchange
+        }
+        let data: Data
+        let response: URLResponse
+        do { (data, response) = try await session.data(for: request) }
+        catch let error as URLError {
+            if stage == .poll && LoginIssue.retryPolling(error.code) { throw error }
+            throw LoginIssue(stage, network: error.errorCode)
+        }
+        guard let http = response as? HTTPURLResponse, data.count <= 524288 else { throw LoginIssue(stage) }
         return (http.statusCode, data)
     }
 
@@ -63,10 +113,11 @@ struct CodexDevice {
 
     func start() async throws -> Challenge {
         let (status, data) = try await post("api/accounts/deviceauth/usercode", ["client_id": Self.client])
-        guard status == 200, let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard status == 200 else { throw LoginIssue(.code, status: status) }
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let handle = json["device_auth_id"] as? String, !handle.isEmpty,
               let code = (json["user_code"] ?? json["usercode"]) as? String, !code.isEmpty else {
-            throw CodexError.unavailable
+            throw LoginIssue(.code)
         }
         let interval = json["interval"] as? Int ?? Int(json["interval"] as? String ?? "") ?? 5
         return Challenge(code: code, handle: handle, interval: max(3, min(900, interval)),
@@ -77,28 +128,37 @@ struct CodexDevice {
         while Date() < challenge.deadline {
             try await Task.sleep(for: .seconds(challenge.interval))
             guard Date() < challenge.deadline else { break }
-            let (status, data) = try await post("api/accounts/deviceauth/token",
-                                               ["device_auth_id": challenge.handle, "user_code": challenge.code])
+            let status: Int
+            let data: Data
+            do {
+                (status, data) = try await post("api/accounts/deviceauth/token",
+                    ["device_auth_id": challenge.handle, "user_code": challenge.code])
+            } catch let error as URLError where LoginIssue.retryPolling(error.code) {
+                try Task.checkCancellation()
+                continue
+            }
             if [403, 404].contains(status) { continue }
-            guard status == 200, let reply = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            guard status == 200 else { throw LoginIssue(.poll, status: status) }
+            guard let reply = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let code = reply["authorization_code"] as? String, let verifier = reply["code_verifier"] as? String
-            else { throw CodexError.unavailable }
+            else { throw LoginIssue(.poll) }
             try Task.checkCancellation()
             return try await tokens(["grant_type": "authorization_code", "code": code, "code_verifier": verifier,
                                      "redirect_uri": "https://auth.openai.com/deviceauth/callback"],
                                     space: space, previous: nil)
         }
-        throw CodexError.unavailable
+        throw LoginIssue(.expired)
     }
 
     private func tokens(_ fields: [String: String], space: String, previous: Credentials?) async throws -> Credentials {
         var params = fields
         params["client_id"] = Self.client
         let (status, data) = try await post("oauth/token", params, form: previous == nil)
-        guard status == 200, let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard status == 200 else { throw LoginIssue(.exchange, status: status) }
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let access = json["access_token"] as? String, !access.isEmpty,
               let refresh = json["refresh_token"] as? String ?? previous?.refresh, !refresh.isEmpty
-        else { throw CodexError.unavailable }
+        else { throw LoginIssue(.exchange) }
         // Routing hints only. The service authenticates the access token on every usage request.
         let claims = [json["id_token"] as? String, access].compactMap { token -> [String: Any]? in
             guard let parts = token?.split(separator: "."), parts.count == 3 else { return nil }
@@ -115,7 +175,7 @@ struct CodexDevice {
               account.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_".contains($0)) }),
               let subject = subjects.first ?? previous?.subject ?? claims.first?["sub"] as? String, !subject.isEmpty,
               previous == nil || (previous?.account == account && previous?.subject == subject)
-        else { throw CodexError.invalid }
+        else { throw LoginIssue(.identity) }
         return Credentials(id: previous?.id ?? UUID(), account: account, subject: subject,
                            space: space, access: access, refresh: refresh)
     }
@@ -139,8 +199,10 @@ struct CodexDevice {
             try rotated(next)
             return try await read(next)
         }
-        guard status == 200 else { throw CodexError.unavailable }
-        return try Self.decodeUsage(data, credentials: credentials)
+        guard status == 200 else { throw LoginIssue(.limits, status: status) }
+        do { return try Self.decodeUsage(data, credentials: credentials) }
+        catch CodexError.invalid { throw LoginIssue(.identity) }
+        catch { throw LoginIssue(.format) }
     }
 
     static func decodeUsage(_ data: Data, credentials: Credentials) throws -> CodexSnapshot {
@@ -219,22 +281,26 @@ extension WalletStore {
         deviceBusy = true
         defer { deviceBusy = false }
         let client = CodexDevice()
-        var profiles = try CodexDevice.Credentials.all()
         var incoming = credentials
-        let match = profiles.firstIndex { $0.account == credentials.account && $0.subject == credentials.subject }
-        if let match { incoming.id = profiles[match].id }
+        var stage = LoginStage.storage
         do {
+            var profiles = try CodexDevice.Credentials.all()
+            let match = profiles.firstIndex { $0.account == credentials.account && $0.subject == credentials.subject }
+            if let match { incoming.id = profiles[match].id }
+            stage = .limits
             let snapshot = try await client.read(incoming)
+            stage = .workspace
             let previous = plans.first { $0.onDevice == true && $0.codexID == incoming.id }
             var item = try snapshot.subscription(id: incoming.id, previous: previous, now: Date())
             item.onDevice = true
             if let match { profiles[match] = incoming } else { profiles.append(incoming) }
+            stage = .storage
             try CodexDevice.Credentials.save(profiles)
             updateDevicePlan(item)
             deviceFailed = false
         } catch {
             try? await client.revoke(incoming)
-            throw error
+            throw (error as? LoginIssue) ?? LoginIssue(stage)
         }
     }
 

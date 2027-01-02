@@ -742,3 +742,17 @@
 "API accounts" = "API 账户";
 "All plans" = "全部";
 "Sync failed" = "同步失败";
+"Request device code" = "申请设备码";
+"Open browser" = "打开浏览器";
+"Confirm authorization" = "等待官网授权确认";
+"Device code expired. Start again." = "设备码已过期，请重新登录。";
+"Exchange authorization" = "交换授权凭证";
+"Verify account identity" = "核验账号身份";
+"Read Codex limits" = "读取 Codex 额度";
+"Decode quota response" = "解析额度数据";
+"Verify workspace and plan" = "核验空间和套餐";
+"Access iOS Keychain" = "访问 iOS 钥匙串";
+"After approval, switch back to QuotaNook. Keep this screen open." = "官网确认后请手动切回 QuotaNook，保留当前登录页。";
+"Login incomplete" = "登录未完成，失败环节";
+"Check the signing profile and Keychain access." = "请检查签名配置及钥匙串访问权限。";
+"Authorization succeeded. No new usage was saved." = "已取得授权，但未能保存新额度。";

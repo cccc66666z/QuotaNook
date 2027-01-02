@@ -127,3 +127,39 @@ private final class DeviceStub: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 }
+
+extension CodexTests {
+    func testRetryOnlyTransientPollingFailures() {
+        XCTAssertTrue(LoginIssue.retryPolling(.networkConnectionLost))
+        XCTAssertTrue(LoginIssue.retryPolling(.timedOut))
+        XCTAssertFalse(LoginIssue.retryPolling(.cancelled))
+        XCTAssertFalse(LoginIssue.retryPolling(.serverCertificateUntrusted))
+    }
+
+    func testQuotaRejectionAfterSuccessfulLoginIsNotReportedAsLoginDenial() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeviceStub.self]
+        let api = CodexDevice(session: APIKeyRequestSession.make(configuration: config))
+        let profile = CodexDevice.Credentials(id: UUID(), account: "work-01", subject: "test",
+                                              space: "work", access: "old", refresh: "private")
+        do {
+            _ = try await api.read(profile)
+            XCTFail("Expected rejection")
+        } catch let issue as LoginIssue {
+            XCTAssertEqual(issue.stage, .limits)
+            XCTAssertEqual(issue.status, 401)
+            XCTAssertFalse(issue.display.contains("work-01"))
+            XCTAssertFalse(issue.display.contains("private"))
+        }
+    }
+
+    func testExpiredChallengeReportsExpiry() async throws {
+        let expired = CodexDevice.Challenge(code: "unused", handle: "test", interval: 3, deadline: .distantPast)
+        do {
+            _ = try await CodexDevice().authorize(expired, space: "personal")
+            XCTFail("Expired challenge accepted")
+        } catch let issue as LoginIssue {
+            XCTAssertEqual(issue.stage, .expired)
+        }
+    }
+}

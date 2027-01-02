@@ -1,12 +1,14 @@
 import SwiftUI
 
 struct CodexView: View {
+    @Environment(\.openURL) private var openURL
     @EnvironmentObject private var store: WalletStore
     @Environment(\.dismiss) private var dismiss
     @State private var space = "personal"
     @State private var companion = false
     @State private var running = false
     @State private var challenge: CodexDevice.Challenge?
+    @State private var issue: LoginIssue?
     @State private var message: String?
     @State private var removing: Subscription?
 
@@ -31,7 +33,14 @@ struct CodexView: View {
                     Section("Device login") {
                         Text("Enter this code only on auth.openai.com. Never share it.")
                         Text(challenge.code).font(.title.monospaced()).textSelection(.enabled)
-                        Link("Continue at OpenAI", destination: URL(string: "https://auth.openai.com/codex/device")!)
+                        Button("Continue at OpenAI") {
+                            issue = nil
+                            openURL(URL(string: "https://auth.openai.com/codex/device")!) { accepted in
+                                if !accepted { issue = LoginIssue(.browser) }
+                            }
+                        }
+                        Text("After approval, switch back to QuotaNook. Keep this screen open.")
+                            .font(.footnote).foregroundStyle(WalletColors.muted)
                         ProgressView("Waiting for authorization")
                         Button("Cancel", role: .cancel) { running = false }
                     }
@@ -58,7 +67,18 @@ struct CodexView: View {
                         Button("Optional computer companion") { companion = true }
                     }.listRowBackground(WalletColors.panel).disabled(running)
                 }
-                if let message {
+                if let issue {
+                    Section("Login incomplete") {
+                        Text(issue.display).foregroundStyle(WalletColors.warning)
+                        if issue.stage == .storage {
+                            Text("Check the signing profile and Keychain access.")
+                        } else if issue.stage == .workspace {
+                            Text("Workspace mismatch or unsupported plan. Nothing imported.")
+                        } else if issue.stage == .limits || issue.stage == .format {
+                            Text("Authorization succeeded. No new usage was saved.")
+                        }
+                    }
+                } else if let message {
                     Text(AppLocalization.string(message)).foregroundStyle(WalletColors.warning)
                 } else if store.deviceFailed {
                     Text("Codex sync failed. Check your connection or sign in again.").foregroundStyle(WalletColors.warning)
@@ -66,7 +86,8 @@ struct CodexView: View {
             }
             .scrollContentBackground(.hidden).background(WalletColors.background)
             .navigationTitle("Codex").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() } }
+            .interactiveDismissDisabled(running)
+            .toolbar { Button("Done") { dismiss() }.disabled(running) }
             .sheet(isPresented: $companion) { CompanionView() }
             .confirmationDialog("Sign out", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                                 presenting: removing) { plan in
@@ -89,6 +110,7 @@ struct CodexView: View {
     private func login() async {
         defer { challenge = nil; running = false }
         message = nil
+        issue = nil
         let client = CodexDevice()
         do {
             let code = try await client.start()
@@ -97,8 +119,8 @@ struct CodexView: View {
             challenge = nil
             while store.deviceBusy { try await Task.sleep(for: .milliseconds(200)) }
             try await store.addDevice(credentials)
-        } catch CodexError.invalid {
-            message = "Workspace mismatch or unsupported plan. Nothing imported."
+        } catch let failure as LoginIssue {
+            if !Task.isCancelled { issue = failure }
         } catch {
             if !Task.isCancelled { message = "Device login failed. Check device code access in ChatGPT security settings and retry." }
         }
