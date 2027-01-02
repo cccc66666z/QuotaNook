@@ -1,0 +1,12 @@
+name: Measure plan sorting
+on:
+  push:
+    branches: [qa/timing20]
+permissions:
+  contents: read
+jobs:
+  timing:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: swiftc -O APIWallet/Models/Subscription.swift main.swift -o /tmp/bench && /tmp/bench
