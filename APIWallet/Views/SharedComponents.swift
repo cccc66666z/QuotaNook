@@ -23,7 +23,7 @@ struct ProviderBadge: View {
     private var symbol: String {
         switch brandKey {
         case let value where value.contains("deepseek"): return "sparkles"
-        case let value where value.contains("openai") || value.contains("chatgpt"): return "circle.hexagongrid.fill"
+        case let value where value.contains("openai") || value.contains("chatgpt") || value.contains("codex"): return "circle.hexagongrid.fill"
         case let value where value.contains("anthropic") || value.contains("claude"): return "asterisk"
         case let value where value.contains("gemini") || value.contains("google"): return "sparkle"
         case let value where value.contains("openrouter"): return "point.3.connected.trianglepath.dotted"
@@ -39,7 +39,7 @@ struct ProviderBadge: View {
     private var badgeColor: Color {
         switch brandKey {
         case let value where value.contains("deepseek"): return WalletColors.blue
-        case let value where value.contains("openai") || value.contains("chatgpt"): return WalletColors.mint
+        case let value where value.contains("openai") || value.contains("chatgpt") || value.contains("codex"): return WalletColors.mint
         case let value where value.contains("anthropic") || value.contains("claude"): return WalletColors.warning
         case let value where value.contains("gemini") || value.contains("google"): return WalletColors.cyan
         case let value where value.contains("openrouter"): return WalletColors.purple

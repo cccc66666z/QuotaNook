@@ -163,6 +163,7 @@ struct PlanEditor: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden).background(WalletColors.background)
             .navigationTitle("Plan details").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -297,7 +298,8 @@ private struct QuotaField: View {
 extension View {
     func planEditor(_ selection: Binding<Subscription?>) -> some View {
         sheet(item: selection) { plan in
-            PlanEditorSheet(plan: plan)
+            if plan.codexID != nil { CodexView() }
+            else { PlanEditorSheet(plan: plan) }
         }
     }
 }

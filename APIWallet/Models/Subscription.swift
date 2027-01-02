@@ -19,6 +19,9 @@ struct Subscription: Identifiable, Codable, Equatable {
     var displayName: String { group.labelled(name) }
     var billingEnabled: Bool?
     var pinned: Bool?
+    var codexID: UUID?
+    var onDevice: Bool?
+    var codexUpdated: Date?
     var additional: [NamedQuota]?
     var legacyUpdatedAt: Date?
     var fiveHour: QuotaReading?

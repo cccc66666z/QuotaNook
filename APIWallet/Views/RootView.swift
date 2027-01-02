@@ -4,7 +4,7 @@ import UIKit
 struct RootView: View {
     @EnvironmentObject private var store: WalletStore
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("apiwallet.themeMode") private var themeMode = WalletThemeMode.system.rawValue
+    @AppStorage("apiwallet.themeMode") private var themeMode = "system"
     @State private var refreshPolicy = ForegroundRefreshPolicy()
 
     var body: some View {
@@ -24,10 +24,15 @@ struct RootView: View {
                     .tabItem { Label(AppLocalization.string(AppTab.settings.titleKey), systemImage: AppTab.settings.symbol) }
                     .tag(AppTab.settings)
             }
-            .id(themeMode)
             .tint(WalletColors.accent)
         }
-        .preferredColorScheme(themeMode == WalletThemeMode.system.rawValue ? nil : (themeMode == "daylight" ? .light : .dark))
+        .preferredColorScheme(WalletThemeMode(rawValue: themeMode).map { $0 == .night ? ColorScheme.dark : .light })
+        .onAppear {
+            if WalletThemeMode(rawValue: themeMode) == nil {
+                themeMode = WalletThemeMode.resolve(themeMode, dark: UIScreen.main.traitCollection.userInterfaceStyle == .dark).rawValue
+            }
+        }
+        .task { await store.refreshCodex() }
         .task {
             _ = await store.refreshBalances()
             if refreshPolicy.finishInitialRefresh() {
@@ -35,62 +40,99 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase, initial: true) { _, newPhase in
+            if newPhase == .active { Task { await store.refreshCodex() } }
             guard refreshPolicy.shouldRefresh(on: newPhase) else { return }
             Task { await store.refreshBalances() }
         }
     }
 }
+
 enum WalletThemeMode: String, CaseIterable, Identifiable {
-    case system
-    case daylight
-    case forest
-    case midnight
-
+    case porcelain, night
     var id: String { rawValue }
+    var title: String { AppLocalization.string(self == .night ? "Starlight" : "Porcelain") }
 
-    var title: String {
-        switch self {
-        case .system: return AppLocalization.string("System")
-        case .daylight: return AppLocalization.string("Daylight")
-        case .forest: return AppLocalization.string("Dark · Forest")
-        case .midnight: return AppLocalization.string("Dark · Midnight Blue")
+    static func resolve(_ value: String, dark: Bool) -> Self {
+        switch value {
+        case "night", "midnight", "forest": return .night
+        case "daylight", "porcelain": return .porcelain
+        default: return dark ? .night : .porcelain
         }
     }
 }
 
-enum WalletColors {
-    private static var mode: WalletThemeMode {
-        WalletThemeMode(rawValue: UserDefaults.standard.string(forKey: "apiwallet.themeMode") ?? WalletThemeMode.system.rawValue) ?? .system
+extension Color {
+    init(ink rgb: Int) {
+        self.init(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
     }
+}
 
-    private static func palette(_ light: Int, _ dark: Int, _ forest: Int, _ midnight: Int) -> Color {
-        let selected = mode
-        return Color(UIColor { traits in
-            let rgb: Int
-            switch selected {
-            case .system: rgb = traits.userInterfaceStyle == .dark ? dark : light
-            case .forest: rgb = forest
-            case .midnight: rgb = midnight
-            case .daylight: rgb = light
-            }
+enum WalletColors {
+    private static func palette(_ light: Int, _ dark: Int) -> Color {
+        Color(UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
             return UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
                            blue: CGFloat(rgb & 255) / 255, alpha: 1)
         })
     }
 
-    static var background: Color { palette(0xEFF5FA, 0x091321, 0x091C19, 0x070F28) }
-    static var panel: Color { palette(0xFFFFFF, 0x121F32, 0x102D28, 0x121F40) }
-    static var panelLight: Color { palette(0xE3EEF7, 0x1C3049, 0x1B4037, 0x20325C) }
-    static var stroke: Color { palette(0xDAE6EF, 0x243952, 0x265047, 0x2C406F) }
-    static var accent: Color { palette(0x00766C, 0x40EBCE, 0x67EBAD, 0x55EADC) }
-    static var muted: Color { palette(0x51657A, 0xA3BAD1, 0xA3C7BD, 0xA9BEE1) }
-    static var mint: Color { palette(0x008064, 0x63EBBA, 0x84ECC1, 0x68EBE2) }
-    static var warning: Color { palette(0xB34A14, 0xFFB36E, 0xFFC179, 0xFFB484) }
-    static var blue: Color { palette(0x285BD0, 0x80AFFF, 0x84CCFF, 0x95AFFF) }
-    static var purple: Color { palette(0x7540BB, 0xC8A0FF, 0xCCA5FF, 0xC5ADFF) }
-    static var cyan: Color { palette(0x046E90, 0x65DCFF, 0x63E8EE, 0x78DCFF) }
-    static var primaryText: Color { palette(0x102441, 0xEFF8FF, 0xEAFFF8, 0xF3F6FF) }
-    static var glassHighlight: Color { palette(0xFFFFFF, 0x273B53, 0x285047, 0x2A426E) }
+    static var background: Color { palette(0xF2F4FA, 0x0B0E1C) }
+    static var panel: Color { palette(0xFFFFFF, 0x171B2D) }
+    static var panelLight: Color { palette(0xE9EDFA, 0x262D47) }
+    static var stroke: Color { palette(0xDFE4F1, 0x303750) }
+    static var accent: Color { palette(0x394CD3, 0x9EAFFF) }
+    static var muted: Color { palette(0x59647E, 0xABB6D2) }
+    static var mint: Color { palette(0x007760, 0x52E5C5) }
+    static var warning: Color { palette(0xB8401D, 0xFFA378) }
+    static var blue: Color { palette(0x006D88, 0x64D9FB) }
+    static var purple: Color { palette(0x7041C5, 0xC3A6FF) }
+    static var cyan: Color { palette(0x016B91, 0x70D9F5) }
+    static var primaryText: Color { palette(0x141E3B, 0xF3F5FF) }
+    static var glassHighlight: Color { palette(0xFFFFFF, 0x354365) }
+    static var heroStart: Color { palette(0x182A80, 0x222452) }
+    static var heroEnd: Color { palette(0x4255D9, 0x473481) }
+}
+
+struct TideSurface: View {
+    var body: some View {
+        LinearGradient(colors: [WalletColors.heroStart, WalletColors.heroEnd],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay {
+                Canvas { context, size in
+                    let w = size.width
+                    let h = size.height
+                    for n in 0..<26 {
+                        let t = CGFloat(n) / 25
+                        var curve = Path()
+                        curve.move(to: CGPoint(x: w * 0.1, y: h * 1.14))
+                        curve.addCurve(to: CGPoint(x: w * 1.12, y: h * (0.14 + t * 0.6)),
+                                       control1: CGPoint(x: w * 0.67, y: h * (0.85 + t * 0.58)),
+                                       control2: CGPoint(x: w * 0.78, y: h * (0.15 - t * 0.42)))
+                        context.stroke(curve, with: .color(Color(ink: 0x98F9FF).opacity(0.19)), lineWidth: 0.8)
+                    }
+                }.accessibilityHidden(true)
+            }
+    }
+}
+
+struct PageTitle<Actions: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder var actions: Actions
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title).font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .foregroundStyle(WalletColors.primaryText).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            actions
+        }
+    }
+}
+
+struct AddGlyph: View {
+    var body: some View {
+        Image(systemName: "plus").font(.headline).foregroundStyle(WalletColors.background)
+            .frame(width: 44, height: 44).background(WalletColors.accent, in: Circle())
+    }
 }
 
 struct BrandMark: View {
@@ -109,7 +151,7 @@ private struct WalletGlassSurfaceStyle: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
             .background(shape.fill(WalletColors.panel)
-                .shadow(color: Color.black.opacity(0.045 * tintOpacity), radius: 9, y: 4))
+                .shadow(color: Color.black.opacity(0.075 * tintOpacity), radius: 9, y: 4))
             .overlay(shape.strokeBorder(WalletColors.stroke, lineWidth: 0.7))
     }
 }
@@ -127,7 +169,7 @@ struct WalletCard<Content: View>: View {
         content
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .walletGlass(cornerRadius: 24, tintOpacity: 0.60)
+            .walletGlass(cornerRadius: 21, tintOpacity: 0.60)
     }
 }
 

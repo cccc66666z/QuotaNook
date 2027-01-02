@@ -10,6 +10,8 @@
 
 在 iPhone 和 iPad 上集中查看 AI 服务商的余额、Key 额度和用量。密钥存入系统钥匙串，请求从设备直达服务商官方接口。
 
+**1.5** · 套餐 → 添加套餐 → 连接 ChatGPT，选择个人或工作空间，用 Codex 设备码分别登录。手机直连无需电脑，也可以使用[电脑端服务](../../companion/README.md)。请先阅读[授权范围与限制](../codex.md)。
+
 **[下载最新版本](https://github.com/cccc66666z/QuotaNook/releases/latest)** · [更新日志](https://github.com/cccc66666z/QuotaNook/releases) · [贡献指南](CONTRIBUTING.md) · [安全报告](SECURITY.md)
 
 <img src="../assets/screenshots/zh-Hans-home.webp" width="31%" alt="账户概览">

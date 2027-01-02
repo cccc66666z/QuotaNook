@@ -10,6 +10,8 @@
 
 Track AI provider balances, key limits and usage on iPhone and iPad. QuotaNook stores keys in the iOS Keychain and connects directly to official provider APIs.
 
+**1.5** · Plans → Add plan → Connect ChatGPT. Sign in separately for each personal or work space using the Codex device flow. No computer required. A [private companion](companion/README.md) is optional. Read the [permissions and limitations](docs/codex.md) first.
+
 **[Download the latest release](https://github.com/cccc66666z/QuotaNook/releases/latest)** · [Release notes](https://github.com/cccc66666z/QuotaNook/releases) · [Contribute](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
 
 <img src="docs/assets/screenshots/en-home.webp" width="31%" alt="Account overview">

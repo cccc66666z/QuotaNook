@@ -3,7 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage("apiwallet.forecastDays") private var warningDays = 3
     @AppStorage(WalletStore.defaultProviderIDKey) private var defaultProviderID = "openrouter"
-    @AppStorage("apiwallet.themeMode") private var themeMode = WalletThemeMode.system.rawValue
+    @AppStorage("apiwallet.themeMode") private var themeMode = WalletThemeMode.porcelain.rawValue
     @AppStorage(WalletStore.notificationsEnabledKey) private var notificationsEnabled = false
     @AppStorage(WalletStore.lowBalanceThresholdKey) private var lowBalanceThresholdCNY = 10.0
     @State private var alertMessage: String?
@@ -36,19 +36,15 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Appearance") {
-                    ForEach(WalletThemeMode.allCases) { mode in
-                        Button {
-                            themeMode = mode.rawValue
-                        } label: {
-                            HStack {
-                                Image(systemName: symbol(mode)).frame(width: 28)
-                                Text(mode.title).foregroundStyle(WalletColors.primaryText)
-                                Spacer()
-                                if themeMode == mode.rawValue { Image(systemName: "checkmark") }
-                            }.frame(minHeight: 32)
-                        }.accessibilityAddTraits(themeMode == mode.rawValue ? .isSelected : [])
-                    }
-                }.listRowBackground(WalletColors.panel)
+                    HStack(spacing: 12) {
+                        ForEach(WalletThemeMode.allCases) { mode in
+                            Button { themeMode = mode.rawValue } label: {
+                                themePreview(mode)
+                            }.buttonStyle(.plain)
+                            .accessibilityAddTraits(themeMode == mode.rawValue ? .isSelected : [])
+                        }
+                    }.listRowInsets(EdgeInsets())
+                }.listRowBackground(Color.clear)
                 Section {
                     Picker("Default Provider", selection: $defaultProviderID) {
                         ForEach(ProviderTemplate.popular) { provider in
@@ -98,19 +94,31 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(WalletColors.background)
             .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
         }
         .alert("QuotaNook", isPresented: $isShowingAlert) {
             Button("OK", role: .cancel) { alertMessage = nil }
         } message: { Text(alertMessage ?? "") }
     }
 
-    private func symbol(_ mode: WalletThemeMode) -> String {
-        switch mode {
-        case .daylight: return "sun.max.fill"
-        case .system: return "circle.lefthalf.filled"
-        case .forest: return "leaf.fill"
-        case .midnight: return "moon.stars.fill"
-        }
+    private func themePreview(_ mode: WalletThemeMode) -> some View {
+        let selected = themeMode == mode.rawValue
+        return VStack(spacing: 12) {
+            ZStack(alignment: .topLeading) {
+                TideSurface()
+                Image(systemName: mode == .night ? "moon.stars.fill" : "sun.max.fill")
+                    .font(.title2).padding(12).foregroundStyle(.white)
+            }.frame(height: 72).clipShape(RoundedRectangle(cornerRadius: 13))
+            .environment(\.colorScheme, mode == .night ? .dark : .light)
+            HStack {
+                Text(mode.title).font(.subheadline.bold())
+                Spacer(minLength: 0)
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? WalletColors.accent : WalletColors.muted)
+            }.padding(.horizontal, 4)
+        }.padding(10).padding(.bottom, 4)
+        .background(WalletColors.panel, in: RoundedRectangle(cornerRadius: 19))
+        .overlay(RoundedRectangle(cornerRadius: 19).strokeBorder(selected ? WalletColors.accent : WalletColors.stroke,
+                                                                 lineWidth: selected ? 2 : 1))
     }
 }
