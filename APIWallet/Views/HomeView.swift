@@ -36,6 +36,7 @@ struct HomeView: View {
     @EnvironmentObject private var store: WalletStore
     @State private var search = ""
     @State private var filter = OverviewFilter.all
+    @State private var editingPlan: Subscription?
     @State private var showingAdd = false
     @State private var report: String?
     @State private var sortByName = false
@@ -62,10 +63,12 @@ struct HomeView: View {
                             Text("Add an API account for balances or use Plans for memberships.")
                         }
                     } else if !store.accounts.isEmpty {
-                        SyncOverview(accounts: store.accounts, filter: $filter, search: $search)
+                        if store.accounts.count > 1 {
+                            SyncOverview(accounts: store.accounts, filter: $filter, search: $search)
+                            controls
+                        }
                         refreshStatus
-                        controls
-                        let results = visible
+                        let results = store.accounts.count > 1 ? visible : store.accounts
                         if results.isEmpty {
                             Button(AppLocalization.string("No matches · Clear filters")) {
                                 filter = .all
@@ -88,34 +91,29 @@ struct HomeView: View {
             .navigationDestination(for: UUID.self) { AccountDetailView(accountID: $0) }
             .toolbar(.hidden, for: .navigationBar)
         }
+        .planEditor($editingPlan)
         .sheet(isPresented: $showingAdd) { AddAccountView() }
     }
 
     private func dashboardLinks(now: Date) -> some View {
         let alerts = store.accounts.filter { $0.hasBudgetWarning(at: now) }.count
         return VStack(spacing: 10) {
-            ForEach(store.plans) { plan in
-                if let item = plan.priorityReading(at: now) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(plan.displayName).font(.headline)
-                        QuotaRow(window: item.window, reading: item.reading, now: now)
-                    }
-                    .padding(14)
-                    .background(WalletColors.panel, in: RoundedRectangle(cornerRadius: 18))
-                } else {
-                    HStack {
-                        Text(plan.displayName).font(.headline)
-                        Spacer()
-                        if plan.tracksBilling {
-                            Text("Next renewal")
-                            Text(plan.renewal, style: .date)
-                        } else {
-                            Text("No quota recorded")
+            if !store.plans.isEmpty {
+                WalletCard {
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(store.plans) { plan in
+                            if plan.id != store.plans.first?.id { Divider() }
+                            Button { editingPlan = plan } label: {
+                                HomePlanRow(plan: plan, now: now)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Edit")
                         }
-                    }.font(.caption)
+                    }
                 }
             }
-            if alerts > 0 {
+            if alerts > 0 && store.accounts.count > 1 {
                 Button {
                     search = ""
                     filter = filter == .budget ? .all : .budget
@@ -135,17 +133,25 @@ struct HomeView: View {
             Text("QuotaNook").font(.system(.title, design: .rounded, weight: .bold))
                 .foregroundStyle(WalletColors.primaryText)
             Spacer()
-            Button { Task { await refresh(.all) } } label: {
-                Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
-                    .background(WalletColors.panelLight, in: Circle())
+            if store.monitoredAccountCount > 1 {
+                Button { Task { await refresh(.all) } } label: {
+                    Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
+                        .background(WalletColors.panelLight, in: Circle())
+                }
+                .accessibilityLabel("Manually refresh official data")
+                .disabled(store.isRefreshing)
             }
-            .accessibilityLabel("Manually refresh official data")
-            .disabled(store.isRefreshing || store.monitoredAccountCount == 0)
-            Button { showingAdd = true } label: {
+            Menu {
+                Button { editingPlan = Subscription(billingEnabled: false) } label: {
+                    Label("Add plan", systemImage: "calendar.badge.plus")
+                }
+                Button { showingAdd = true } label: {
+                    Label("Add API account", systemImage: "key.horizontal")
+                }
+            } label: {
                 Image(systemName: "plus").font(.headline).foregroundStyle(WalletColors.background)
                     .frame(width: 44, height: 44).background(WalletColors.accent, in: Circle())
-            }
-            .accessibilityLabel("Add Account")
+            }.accessibilityLabel("Add")
         }
     }
 

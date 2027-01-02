@@ -121,11 +121,11 @@ final class QuotaWindowTests: XCTestCase {
         var plan = Subscription()
         plan.fiveHour = QuotaReading(percent: 0, reset: now.addingTimeInterval(60))
         plan.weekly = QuotaReading(percent: 42, reset: now.addingTimeInterval(7200))
-        XCTAssertEqual(plan.priorityReading(at: now)?.window, .fiveHour)
+        XCTAssertEqual(plan.readings.map(\.window), [.fiveHour, .weekly])
         XCTAssertEqual(plan.fiveHour?.remaining(at: now), 0)
         let after = now.addingTimeInterval(60)
         XCTAssertNil(plan.fiveHour?.remaining(at: after))
-        XCTAssertEqual(plan.priorityReading(at: after)?.window, .weekly)
+        XCTAssertEqual(plan.readings.map { $0.reading.remaining(at: after) }, [nil, 42])
         XCTAssertEqual(plan.weekly?.remaining(at: after), 42)
         XCTAssertNil(plan.weekly?.remaining(at: now.addingTimeInterval(7200)))
     }
@@ -145,6 +145,24 @@ final class QuotaWindowTests: XCTestCase {
         XCTAssertEqual(roundTrip, restored)
         restored.billingEnabled = false
         XCTAssertTrue(Subscription.monthlyTotals([restored]).isEmpty)
+    }
+
+    func testChangingQuotaInputPreservesRemainingAndReset() {
+        let saved = QuotaReading(percent: 19, reset: now)
+        var draft = QuotaDraft(saved)
+        draft.showUsed(true)
+        XCTAssertEqual(draft.text, "81")
+        XCTAssertEqual(draft.reading, saved)
+        draft.text = "100"
+        XCTAssertEqual(draft.reading?.percent, 0)
+        draft.showUsed(false)
+        XCTAssertEqual(draft.text, "0")
+        XCTAssertEqual(draft.reset, now)
+        var empty = QuotaDraft(nil)
+        empty.showUsed(true)
+        XCTAssertNil(empty.reading)
+        empty.text = "0"
+        XCTAssertEqual(empty.reading?.percent, 100)
     }
 
     func testManualEntriesValidateAndAllowClearing() {
